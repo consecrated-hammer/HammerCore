@@ -7,6 +7,8 @@ and HammerCore uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- The mouse wheel scrolls the settings page over a slider, and steps the slider only while its value is being typed, so scrolling can't get stuck on a slider or change it by accident.
+
 ## [0.5.5] - 2026-11-16
 
 - Stable-only peer version announcements and one-line update reminders, with a Visibility switch. Test builds stay quiet.

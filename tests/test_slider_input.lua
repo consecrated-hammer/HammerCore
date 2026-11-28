@@ -30,7 +30,18 @@ for _,theme in ipairs({"modern","classic"}) do
  typeValue("7");for _,fn in ipairs(panel.hcRefresh)do fn()end
  eq(box:GetText(),"7","refresh preserves unfinished edit")
  box.scripts.OnEditFocusLost(box);eq(current,7,"blur commits")
- slider.scripts.OnMouseWheel(slider,1);eq(current,9,"wheel still steps")
+ local before=current
+ slider.scripts.OnMouseWheel(slider,1);eq(current,before,"wheel over an idle slider leaves its value alone")
+ local scrolled
+ local scroller=CreateFrame("ScrollFrame",nil,UIParent)
+ scroller.GetVerticalScroll=function()return 0 end
+ scroller:SetScript("OnMouseWheel",function(_,delta)scrolled=delta end)
+ local host=CreateFrame("Frame",nil,scroller);host.hcColumns=2
+ local hosted=HC.UI.Slider(host,"Hosted",nil,0,0,10,1,function()return 5 end,function(v)current=v end)
+ hosted.hcSlider.scripts.OnMouseWheel(hosted.hcSlider,-1)
+ eq(scrolled,-1,"wheel over an idle slider scrolls the page")
+ box.scripts.OnEditFocusGained(box)
+ slider.scripts.OnMouseWheel(slider,1);eq(current,before+2,"wheel steps while the value is being edited")
  eq(slider:GetWidth()<80,true,"half-pane slider narrower")
  local full=CreateFrame("Frame",nil,UIParent);full.hcColumns=1
  local fullRow=HC.UI.Slider(full,"Full",nil,0,0,2,0.1,function()return 1 end,function(v)current=v end)

@@ -644,8 +644,20 @@ function UI.Slider(panel, label, hint, y, minV, maxV, step, get, set, fmt, width
     box:SetScript("OnEditFocusLost", function() finish(true) end)
     s:SetScript("OnMouseDown", function() finish(true); box:ClearFocus() end)
     UI.AttachHint(box, label, hint)
+    -- The wheel steps the value only while its number is being typed.
+    -- Otherwise it scrolls the page: a slider that always took the wheel
+    -- stopped the page scrolling once it passed under the pointer, and
+    -- changed its setting without the player meaning to.
     s:EnableMouseWheel(true)
     s:SetScript("OnMouseWheel", function(self, delta)
+        if not editing then
+            local scroller = self:GetParent()
+            while scroller and not (scroller.GetVerticalScroll and scroller:GetScript("OnMouseWheel")) do
+                scroller = scroller:GetParent()
+            end
+            if scroller then scroller:GetScript("OnMouseWheel")(scroller, delta) end
+            return
+        end
         finish(true); box:ClearFocus()
         local current = self:GetValue() or get()
         self:SetValue(math.max(minV, math.min(maxV, current + delta * step)))
