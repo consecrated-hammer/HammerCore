@@ -112,9 +112,50 @@ def run_inside(args: argparse.Namespace) -> int:
     return 1 if failures else 0
 
 
+# CurseForge's Markdown editor was a textarea (react-mde) until about
+# 2026-12-03, when it became a Tiptap (ProseMirror) source pane: one <p> per
+# line, hard breaks as <br>. Support both.
+EDITOR_SELECTOR = "textarea.mde-text, div.tiptap.ProseMirror[contenteditable=true]:visible"
+
+READ_TIPTAP = """e => Array.from(e.children).map(p => Array.from(p.childNodes).map(n =>
+    n.nodeName === 'BR' ? (n.classList.contains('ProseMirror-trailingBreak') ? '' : '  \\n')
+                        : n.textContent).join('')).join('\\n')"""
+
+PASTE_TIPTAP = """(e, text) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', text);
+    e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+}"""
+
+
+class Editor:
+    def __init__(self, page, locator):
+        self.page = page
+        self.locator = locator
+        self.tiptap = locator.evaluate("e => e.tagName") != "TEXTAREA"
+
+    def text(self) -> str:
+        if not self.tiptap:
+            return self.locator.input_value()
+        return self.locator.evaluate(READ_TIPTAP)
+
+    def fill(self, text: str) -> None:
+        if not self.tiptap:
+            self.locator.fill(text)
+            return
+        self.locator.click()
+        self.page.keyboard.press("Control+A")
+        self.page.keyboard.press("Delete")
+        self.locator.evaluate(PASTE_TIPTAP, text)
+
+
 def open_editor(page, pid: str, timeout_error):
     page.goto(EDITOR_URL.format(pid=pid), wait_until="networkidle", timeout=60000)
-    editor = page.locator("textarea.mde-text")
+    return find_editor(page, timeout_error)
+
+
+def find_editor(page, timeout_error):
+    editor = page.locator(EDITOR_SELECTOR).first
     try:
         editor.wait_for(state="visible", timeout=30000)
     except timeout_error:
@@ -122,18 +163,20 @@ def open_editor(page, pid: str, timeout_error):
             "no Markdown editor on the page. Logged out, or the project isn't set to Markdown? "
             "Check https://cfbrowser.batserver.au"
         ) from None
-    return editor
+    return Editor(page, editor)
 
 
 def publish(page, name: str, pid: str, wanted: str, save: bool, timeout_error) -> str:
     editor = open_editor(page, pid, timeout_error)
-    live = editor.input_value()
+    live = editor.text()
     if normalise(live) == normalise(wanted):
         return "up to date"
     print(f"{name}: differs from the file\n  {first_difference(live, wanted)}", flush=True)
 
     editor.fill(wanted)
-    if editor.input_value() != wanted:
+    page.wait_for_timeout(500)
+    if normalise(editor.text()) != normalise(wanted):
+        page.screenshot(path=f"/out/{name}-fill-error.png", full_page=True)
         return "FAIL: the editor didn't take the new text"
     page.screenshot(path=f"/out/{name}-filled.png", full_page=True)
     if not save:
@@ -161,9 +204,8 @@ def publish(page, name: str, pid: str, wanted: str, save: bool, timeout_error) -
     for attempt in range(6):
         page.wait_for_timeout(5000 if attempt else 1500)
         page.reload(wait_until="networkidle", timeout=60000)
-        editor = page.locator("textarea.mde-text")
-        editor.wait_for(state="visible", timeout=30000)
-        if normalise(editor.input_value()) == normalise(wanted):
+        editor = find_editor(page, timeout_error)
+        if normalise(editor.text()) == normalise(wanted):
             break
     else:
         page.screenshot(path=f"/out/{name}-after-save.png", full_page=True)
