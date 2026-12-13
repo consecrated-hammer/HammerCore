@@ -3,6 +3,7 @@
     <Script file="Core.lua"/>
     <Script file="UpdateReminders.lua"/>
     <Script file="Theme.lua"/>
+    <Script file="Masque.lua"/>
     <Script file="Widgets.lua"/>
     <Script file="Window.lua"/>
     <Script file="PreviewDock.lua"/>
