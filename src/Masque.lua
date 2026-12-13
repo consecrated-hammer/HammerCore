@@ -132,3 +132,74 @@ function Masque.SetHighlight(button, enabled)
     if original then original:SetAlpha(enabled and not (skin and skin.group) and 1 or 0) end
     if not enabled and skin and skin.regions.Highlight then skin.frame:UnlockHighlight() end
 end
+
+-- ── Button outlines ──────────────────────────────────────────────────────
+-- The shared border choices: the addon's own flat edge ("DEFAULT"), the
+-- Blizzard action-bar frame, none, or Masque. Barforge's per-bar dropdown is
+-- the model; each consumer supplies its own name for the default.
+
+local ACTION_FRAME = "UI-HUD-ActionBar-IconFrame"
+local OUTLINE_INSET = { DEFAULT = 1, BLIZZARD = 2, NONE = 0 }
+
+-- Dropdown choices; Masque is offered only while the library is loaded.
+function Masque.OutlineChoices(defaultLabel)
+    local values = { "DEFAULT", "BLIZZARD", "NONE" }
+    local labels = { defaultLabel, "Blizzard-style", "None" }
+    if Masque.Library() then
+        values[#values + 1], labels[#labels + 1] = "MASQUE", "Masque"
+    end
+    return values, labels
+end
+
+local function drawOutline(button, style)
+    local Theme = HC.Theme
+    if button.hcActionFrame then button.hcActionFrame:Hide() end
+    if style == "BLIZZARD" then
+        local getAtlas = C_Texture and C_Texture.GetAtlasInfo or GetAtlasInfo
+        if getAtlas and getAtlas(ACTION_FRAME) then
+            Theme.Surface(button, "field")
+            if not button.hcActionFrame then
+                button.hcActionFrame = button:CreateTexture(nil, "OVERLAY")
+                button.hcActionFrame:SetAllPoints()
+                button.hcActionFrame:SetAtlas(ACTION_FRAME)
+            end
+            button.hcActionFrame:Show()
+        elseif button.SetBackdrop then
+            button:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 6 })
+            button:SetBackdropColor(Theme.Unpack("field"))
+            button:SetBackdropBorderColor(0.72, 0.69, 0.62, 1)
+        end
+    elseif style == "NONE" then
+        Theme.Surface(button, "field")
+    else
+        Theme.Surface(button, "field", "edge")
+    end
+    local inset = OUTLINE_INSET[style]
+    if button.icon then
+        button.icon:ClearAllPoints()
+        button.icon:SetPoint("TOPLEFT", inset, -inset)
+        button.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
+    end
+end
+
+-- Applies a saved outline choice and returns the style actually drawn.
+-- skin = { id, name, size, secure } names the Masque group for "MASQUE";
+-- without Masque the button falls back to the default edge.
+function Masque.Outline(button, style, skin)
+    local secure = skin and skin.secure
+    if cannotChangeSkin(secure) then return button.hcOutline end
+    if style == "MASQUE" and skin and Masque.Apply(button, skin.id, skin.name, skin.size, secure) then
+        if button.hcActionFrame then button.hcActionFrame:Hide() end
+        if button.SetBackdrop then button:SetBackdrop(nil) end
+        button.hcOutline = "MASQUE"
+        return "MASQUE"
+    end
+    if Masque.Clear(button, secure) then button.hcOutline = nil end
+    if not OUTLINE_INSET[style] then style = "DEFAULT" end
+    if button.hcOutline ~= style then
+        drawOutline(button, style)
+        button.hcOutline = style
+    end
+    return style
+end
