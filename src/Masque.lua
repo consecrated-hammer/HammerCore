@@ -106,7 +106,7 @@ function Masque.Apply(button, id, name, size, secure)
 end
 
 function Masque.SetHighlight(button, enabled)
-    button.hcMasqueHighlight = enabled
+    button.hcMasqueHighlight = not not enabled
     local skin = button.hcMasque
     local original = button:GetHighlightTexture()
     if original then original:SetAlpha(enabled and not (skin and skin.group) and 1 or 0) end
