@@ -151,19 +151,43 @@ function Masque.OutlineChoices(defaultLabel)
     return values, labels
 end
 
+local ACTION_SLOT = "UI-HUD-ActionBar-IconFrame-Slot"
+
+local function blizzardFrame(button)
+    if not button.hcActionFrame then
+        -- Blizzard's slot is rounded, and its frame art is a pixel wider than
+        -- the slot and offset right and down; Masque's Blizzard Modern skin
+        -- uses the same geometry. Offsets scale from its 36-pixel base.
+        local slot = button:CreateTexture(nil, "BACKGROUND")
+        slot:SetAllPoints()
+        slot:SetAtlas(ACTION_SLOT)
+        local frame = button:CreateTexture(nil, "OVERLAY")
+        frame:SetAtlas(ACTION_FRAME)
+        button.hcActionSlot, button.hcActionFrame = slot, frame
+    end
+    local scale = (button:GetWidth() or 36) / 36
+    if scale <= 0 then scale = 1 end
+    local frame = button.hcActionFrame
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", 0.5 * scale, -0.5 * scale)
+    frame:SetPoint("BOTTOMRIGHT", 1.5 * scale, -0.5 * scale)
+    button.hcActionSlot:Show()
+    frame:Show()
+end
+
+local function hideBlizzardFrame(button)
+    if button.hcActionFrame then button.hcActionFrame:Hide() end
+    if button.hcActionSlot then button.hcActionSlot:Hide() end
+end
+
 local function drawOutline(button, style)
     local Theme = HC.Theme
-    if button.hcActionFrame then button.hcActionFrame:Hide() end
+    hideBlizzardFrame(button)
     if style == "BLIZZARD" then
         local getAtlas = C_Texture and C_Texture.GetAtlasInfo or GetAtlasInfo
-        if getAtlas and getAtlas(ACTION_FRAME) then
-            Theme.Surface(button, "field")
-            if not button.hcActionFrame then
-                button.hcActionFrame = button:CreateTexture(nil, "OVERLAY")
-                button.hcActionFrame:SetAllPoints()
-                button.hcActionFrame:SetAtlas(ACTION_FRAME)
-            end
-            button.hcActionFrame:Show()
+        if getAtlas and getAtlas(ACTION_FRAME) and getAtlas(ACTION_SLOT) then
+            if button.SetBackdrop then button:SetBackdrop(nil) end
+            blizzardFrame(button)
         elseif button.SetBackdrop then
             button:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8",
                 edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 6 })
@@ -190,7 +214,7 @@ function Masque.Outline(button, style, skin)
     local secure = skin and skin.secure
     if cannotChangeSkin(secure) then return button.hcOutline end
     if style == "MASQUE" and skin and Masque.Apply(button, skin.id, skin.name, skin.size, secure) then
-        if button.hcActionFrame then button.hcActionFrame:Hide() end
+        hideBlizzardFrame(button)
         if button.SetBackdrop then button:SetBackdrop(nil) end
         button.hcOutline = "MASQUE"
         return "MASQUE"
