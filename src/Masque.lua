@@ -57,6 +57,11 @@ local function masqueArt(button)
     end
     local skin = { frame = art, regions = regions, icon = button.icon, cooldown = button.cooldown,
         highlight = originalHighlight }
+    -- Masque measures the art frame when it skins. During login and /reload
+    -- the anchored frame has no final size yet, so skin it again once it does.
+    art:SetScript("OnSizeChanged", function()
+        if skin.group then skin.group:ReSkin(art) end
+    end)
     button.hcMasque = skin
     return skin
 end
