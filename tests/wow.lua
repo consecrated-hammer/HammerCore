@@ -37,6 +37,7 @@ function methods:SetWidth(w) self.width = w end
 function methods:SetHeight(h) self.height = h end
 function methods:GetWidth() return self.width or 0 end
 function methods:GetHeight() return self.height or 0 end
+function methods:GetSize() return self.width or 0, self.height or 0 end
 function methods:SetPoint(...) self.points[#self.points + 1] = { ... } end
 function methods:ClearAllPoints() self.points = {} end
 function methods:GetPoint() local p = self.points[1] or {}; return p[1], p[2], p[3], p[4], p[5] end

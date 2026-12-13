@@ -33,7 +33,10 @@ local function masqueArt(button)
     -- so turning it off can hide the entire skin without touching the action.
     local highlight = button:GetObjectType() == "Button"
     local art = CreateFrame(highlight and "Button" or "Frame", nil, button)
-    art:SetAllPoints()
+    -- Masque reads the art frame's size when it skins. An anchored frame has
+    -- no size until layout runs, which is after login skinning on /reload,
+    -- so the art always carries an explicit size instead (see artSize).
+    art:SetPoint("CENTER")
     art:SetFrameLevel(button:GetFrameLevel())
     art:EnableMouse(false)
     local icon = art:CreateTexture(nil, "ARTWORK")
@@ -57,13 +60,19 @@ local function masqueArt(button)
     end
     local skin = { frame = art, regions = regions, icon = button.icon, cooldown = button.cooldown,
         highlight = originalHighlight }
-    -- Masque measures the art frame when it skins. During login and /reload
-    -- the anchored frame has no final size yet, so skin it again once it does.
-    art:SetScript("OnSizeChanged", function()
-        if skin.group then skin.group:ReSkin(art) end
-    end)
     button.hcMasque = skin
     return skin
+end
+
+-- Match the art to the button's own explicit size; fall back to the
+-- consumer's requested size if the button has none yet.
+local function artSize(button, size)
+    local width, height = button:GetSize()
+    if not (type(width) == "number" and width > 0 and type(height) == "number" and height > 0) then
+        if type(size) ~= "number" or size <= 0 then return end
+        width, height = size, size
+    end
+    return width, height
 end
 
 local function cannotChangeSkin(secure)
@@ -92,6 +101,12 @@ function Masque.Apply(button, id, name, size, secure)
     if not group then return false end
     if skin and skin.group ~= group then Masque.Clear(button, secure) end
     skin = skin or masqueArt(button)
+    local width, height = artSize(button, size)
+    local resized = width and (width ~= skin.width or height ~= skin.height)
+    if resized then
+        skin.frame:SetSize(width, height)
+        skin.width, skin.height = width, height
+    end
     if not skin.group then
         skin.icon:Hide()
         if skin.cooldown then
@@ -103,7 +118,7 @@ function Masque.Apply(button, id, name, size, secure)
         skin.frame:Show()
         group:AddButton(skin.frame, skin.regions, nil, true)
         skin.group = group
-    elseif size ~= skin.size then
+    elseif resized or size ~= skin.size then
         group:ReSkin(skin.frame)
     end
     skin.size = size
