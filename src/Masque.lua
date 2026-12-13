@@ -74,7 +74,7 @@ function Masque.Clear(button, secure)
     button.icon, button.cooldown = skin.icon, skin.cooldown
     button.icon:Show()
     if button.cooldown then button.cooldown:SetShown(skin.cooldownShown) end
-    if skin.highlight then skin.highlight:SetAlpha(1) end
+    if skin.highlight then skin.highlight:SetAlpha(button.hcMasqueHighlight == false and 0 or 1) end
     return true
 end
 
@@ -108,5 +108,7 @@ end
 function Masque.SetHighlight(button, enabled)
     button.hcMasqueHighlight = enabled
     local skin = button.hcMasque
+    local original = button:GetHighlightTexture()
+    if original then original:SetAlpha(enabled and not (skin and skin.group) and 1 or 0) end
     if not enabled and skin and skin.regions.Highlight then skin.frame:UnlockHighlight() end
 end
