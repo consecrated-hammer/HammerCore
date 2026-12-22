@@ -66,6 +66,11 @@ def first_difference(live: str, wanted: str) -> str:
     return f"live: ...{a[max(0, i - 40):i + 60]!r}\n  file: ...{b[max(0, i - 40):i + 60]!r}"
 
 
+def is_save_request(method: str, url: str, pid: str) -> bool:
+    """The author console's description save: PUT /_api/projects/<id>/save."""
+    return method == "PUT" and urllib.parse.urlsplit(url).path == f"/_api/projects/{pid}/save"
+
+
 def sent_text_matches(post_data: str | None, wanted: str) -> bool:
     """True when the save request carries our text.
 
@@ -78,11 +83,14 @@ def sent_text_matches(post_data: str | None, wanted: str) -> bool:
     except ValueError:
         return False
     html = body.get("description") if isinstance(body, dict) else None
+    if isinstance(html, dict):  # {"description": html, "descriptionType": 1}
+        html = html.get("description")
     if not isinstance(html, str):
         return False
-    html = html.replace("&amp;", "&")
+    # The editor decodes %20 and the like when it renders the URLs.
+    html = urllib.parse.unquote(html.replace("&amp;", "&"))
     urls = re.findall(r"\]\(<?(https?://[^)\s>]+)>?\)", wanted)
-    return bool(urls) and all(url in html for url in urls)
+    return bool(urls) and all(urllib.parse.unquote(url) in html for url in urls)
 
 
 # ── Inside the runner container ─────────────────────────────────────────────
@@ -186,7 +194,7 @@ def publish(page, name: str, pid: str, wanted: str, save: bool, timeout_error) -
     # away can save the old text.
     page.wait_for_timeout(1500)
     with page.expect_response(
-        lambda r: r.request.method == "PUT" and f"/_api/projects/description/{pid}" in r.url,
+        lambda r: is_save_request(r.request.method, r.url, pid),
         timeout=30000,
     ) as response_info:
         page.get_by_role("button", name="Save", exact=True).click()
