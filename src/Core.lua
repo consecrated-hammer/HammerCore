@@ -59,7 +59,7 @@ end
 
 -- spec fields:
 --   name, command            display name and primary slash command (no slash)
---   aliases                  extra slash commands, never advertised
+--   aliases                  extra slash commands, listed under the main one
 --   savedVariable            the addon's SavedVariables global name
 --   db                       function returning the addon's live saved table
 --   icon                     texture path for the window, minimap and About

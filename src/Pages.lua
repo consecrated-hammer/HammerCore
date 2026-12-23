@@ -237,6 +237,7 @@ end
 -- compact rows.  The first gives the addon's rotating advice; the second
 -- opens the lore quiz.  Clicking the addon icon shows a new tip and says
 -- something in chat.
+-- note is a short label on one line; anything longer belongs in credit.
 --   spec.about = { note = "FROM THE FORGE", tips = { ... },
 --                  action = "Polish the anvil",       -- row subtext and icon hint
 --                  chat = { ... }?,                   -- lines to print; else the tip
@@ -248,33 +249,53 @@ local about = { name = "About", group = "reference", standard = true,
 about.build = function(panel, y)
     local spec = HC.spec.about or {}
     local meta = HC.GetMetadata
-    local gold = "|cff" .. HC.CHAT_COLOUR
     local card
     card, y = UI.Card(panel, y, 96)
     local logo = card:CreateTexture(nil, "ARTWORK")
     logo:SetSize(64, 64)
     logo:SetPoint("LEFT", 14, 0)
     logo:SetTexture(HC.spec.icon)
-    local info = UI.FontString(card, "GameFontHighlightSmall")
-    info:SetPoint("TOPLEFT", 92, -14)
-    info:SetWidth(UI.CONTENT_WIDTH - 106)
-    info:SetJustifyH("LEFT")
-    local function field(label, value)
-        return gold .. label .. "|r  " .. tostring(value or "")
-    end
+    local name = T.Font(UI.FontString(card, "GameFontHighlight", "text"), 17)
+    name:SetPoint("TOPLEFT", 94, -16)
+    name:SetText(HC.name)
+    local version = UI.FontString(card, "GameFontHighlight", "accent")
+    version:SetPoint("BOTTOMLEFT", name, "BOTTOMRIGHT", 10, 1)
+    version:SetText(HC.VERSION_TEXT)
+
+    local released = meta("X-ReleaseDate")
+    local info = UI.FontString(card, "GameFontHighlightSmall", "muted")
+    info:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -7)
     info:SetText(table.concat({
-        field("Version", HC.VERSION_TEXT) .. "    " .. field("Released", meta("X-ReleaseDate") or "local build"),
-        field("Author", meta("Author") or "consecrated-hammer") .. "    " .. field("Licence", meta("X-License") or "GPL-3.0"),
-        field("CurseForge", meta("X-CurseForge") or ""),
-        field("Source", meta("X-Website") or ""),
-    }, "\n"))
-    if HC.WhatsNew and HC.WhatsNew.Enabled() then
-        local whatsNew = UI.Link(card, "What's new", function() HC.Settings:Show(Pages.whatsNew.name) end,
-            "GameFontHighlight")
-        whatsNew:SetPoint("TOPRIGHT", -16, -16)
-        UI.AttachHint(whatsNew, "What's new", "Show the highlights of recent releases.")
-        Pages.whatsNewButton = whatsNew
+        "By " .. (meta("Author") or "consecrated-hammer"),
+        released and (Pages.LongDate(released) or released) or "Local build",
+        meta("X-License") or "GPL-3.0",
+    }, "     "))
+
+    -- Links sit in one line, and only the ones this addon has.
+    local previous
+    local function link(text, hint, onClick)
+        local button = UI.Link(card, text, onClick)
+        if previous then
+            button:SetPoint("LEFT", previous, "RIGHT", 18, 0)
+        else
+            button:SetPoint("TOPLEFT", info, "BOTTOMLEFT", 0, -9)
+        end
+        previous = button
+        UI.AttachHint(button, text, hint)
+        return button
     end
+    if HC.WhatsNew and HC.WhatsNew.Enabled() then
+        Pages.whatsNewButton = link("What's new", "Show the highlights of recent releases.",
+            function() HC.Settings:Show(Pages.whatsNew.name) end)
+    end
+    local function site(text, url, icon)
+        if not url or url == "" then return end
+        link(text, "Copy the link.", function()
+            HC.Dialog:Link({ title = HC.name .. " on " .. text, url = url, icon = icon })
+        end)
+    end
+    site("CurseForge", meta("X-CurseForge"), "CurseForge.tga")
+    site("GitHub", meta("X-Website"), "GitHub.tga")
 
     if spec.tips and #spec.tips > 0 then
         local function row(headingText, subtext, iconTexture, onClick, hintTitle, hintText)
@@ -283,9 +304,10 @@ about.build = function(panel, y)
             T.Surface(holder, "raised", "edge")
 
             local heading = UI.FontString(holder, "GameFontHighlight", "accent")
-            heading:SetPoint("TOPLEFT", 14, -14)
+            heading:SetPoint("TOPLEFT", 14, -23)
             heading:SetWidth(136)
             heading:SetJustifyH("LEFT")
+            if heading.SetWordWrap then heading:SetWordWrap(false) end
             heading:SetText(headingText)
 
             local detail = UI.FontString(holder, "GameFontHighlightSmall", "muted")
@@ -353,6 +375,7 @@ about.build = function(panel, y)
     if spec.credit then
         local credit = UI.FontString(panel, "GameFontDisableSmall", "muted")
         credit:SetPoint("TOP", panel, "TOPLEFT", UI.PAD + UI.CONTENT_WIDTH / 2, y)
+        credit:SetWidth(UI.CONTENT_WIDTH)
         credit:SetText(spec.credit)
         y = y - 20
     end

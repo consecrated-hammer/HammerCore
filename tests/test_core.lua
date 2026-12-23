@@ -80,6 +80,10 @@ do
     equal(SLASH_TESTADDON1, "/testaddon", "primary slash command is registered")
     equal(SLASH_TESTADDON2, "/ta", "aliases are registered")
     HC:Start()
+    local core = HC.Commands:Sections()[1].entries
+    equal(core[1].name, "", "the bare command leads the list")
+    equal(HC.Commands.Usage(core[2]), "/ta", "and its alias comes next")
+    equal(core[2].help, "Short for /testaddon, works with every command", "saying what it stands for")
     local slash = SlashCmdList.TESTADDON
 
     slash("")

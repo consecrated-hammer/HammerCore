@@ -1112,13 +1112,13 @@ end
 -- for icons that depend on what the player knows.
 function UI.Header(panel, text, y, icon)
     y = UI.Flush(panel, y)
-    if y < -16 then y = y - 10 end
-    local fs = UI.FontString(panel, "GameFontNormalSmall", "section")
-    fs:SetText(tostring(text or ""):upper())
+    if y < -16 then y = y - 16 end
+    local fs = T.Font(UI.FontString(panel, "GameFontHighlight", "accent"), 15)
+    fs:SetText(tostring(text or ""))
     if icon then
         local tex = panel:CreateTexture(nil, "ARTWORK")
         tex:SetSize(18, 18)
-        tex:SetPoint("TOPLEFT", UI.PAD + 2, y + 3)
+        tex:SetPoint("TOPLEFT", UI.PAD + 2, y + 2)
         if tex.SetTexCoord then tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
         fs.hcIcon = tex
         local function render()
@@ -1138,7 +1138,7 @@ function UI.Header(panel, text, y, icon)
         fs:SetPoint("TOPLEFT", UI.PAD + 2, y)
     end
     UI.RestartStripes(panel)
-    return fs, y - 22
+    return fs, y - 26
 end
 
 -- Small muted capitals above a list.

@@ -65,6 +65,10 @@ function Commands:RegisterCore()
 
     self:Add({ name = "", section = CORE, help = "Open settings",
         run = function() HC.Settings:Show() end })
+    for _, alias in ipairs(spec.aliases or {}) do
+        self:AddAction({ usage = "/" .. alias:lower():gsub("^/", ""), section = CORE,
+            help = "Short for " .. HC.Command() .. ", works with every command" })
+    end
     self:Add({ name = "help", section = CORE, help = "List every command",
         run = function() Commands:PrintHelp() end })
     self:Add({ name = "version", section = CORE, help = "Print the loaded version",

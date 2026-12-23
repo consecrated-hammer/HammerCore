@@ -37,6 +37,7 @@ do
     panel.hcRefresh = {}
     local plain = HC.UI.Header(panel, "Plain", -4)
     equal(plain.hcIcon, nil, "a header without an icon draws none")
+    equal(plain:GetText(), "Plain", "a header reads as written")
     local fixed = HC.UI.Header(panel, "Macro", -40, "Interface\\Icons\\INV_Misc_Note_01")
     equal(fixed.hcIcon.texture, "Interface\\Icons\\INV_Misc_Note_01", "a header draws its icon")
     local value = nil

@@ -144,6 +144,7 @@ end
 do
     local HC = start({ hammerCore = { startupMessage = false } })
     HC.Settings:Show("About")
+    equal(wow.FindButton("GitHub"), nil, "a link the addon doesn't have is left out")
     wow.Click(wow.FindButton("What's new"))
     equal(HC.Settings.selected, "What's new", "About opens the What's new page")
 end

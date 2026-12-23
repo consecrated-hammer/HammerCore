@@ -7,6 +7,9 @@ and HammerCore uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- About leads with the addon's name and version, and its CurseForge and GitHub links open a box to copy them. Links an addon doesn't have are left out.
+- Short commands such as `/qs` are listed under the full command in help and on the Commands page.
+- Section headers on settings pages are larger, gold and set further apart, so each group stands out.
 - The mouse wheel scrolls the settings page over a slider, and steps the slider only while its value is being typed, so scrolling can't get stuck on a slider or change it by accident.
 
 ## [0.5.5] - 2026-11-16
