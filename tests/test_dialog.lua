@@ -23,8 +23,19 @@ equal(f.badge:IsShown(), true, "the destination badge shows")
 equal(f.badge.texture, HC.Theme.Media("Coffee.tga"), "the badge is the destination's icon")
 
 HC.Dialog:Confirm({ text = "Sure?" })
-equal(f.width, 340, "a plain question keeps its size")
-equal(f.logo:IsShown(), false, "no logo on a plain question")
+equal(f.width, 384, "a question has room for the logo")
+equal(f.logo:IsShown(), true, "a question shows the addon's logo")
+equal(f.title:GetText(), "TestAddon", "and its name")
+HC.Dialog:Confirm({ title = "Two lists", text = "Sure?" })
+equal(f.title:GetText(), "TestAddon: Two lists", "ahead of a title of its own")
+HC.Dialog:Confirm({ title = "Reset TestAddon", text = "Sure?" })
+equal(f.title:GetText(), "Reset TestAddon", "but not twice")
+equal(f.height, 104, "a short question keeps its height")
+local measure = f.text.GetStringHeight
+f.text.GetStringHeight = function() return 48 end
+HC.Dialog:Confirm({ text = "Sure?" })
+equal(f.height, 130, "a long one pushes the buttons down")
+f.text.GetStringHeight = measure
 equal(f.badge:IsShown(), false, "no badge on a plain question")
 
 HC.Dialog:Link({ title = "Somewhere", url = url })

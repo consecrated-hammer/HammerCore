@@ -32,7 +32,7 @@ local function build()
     f.text:SetPoint("TOPRIGHT", -16, -38)
     f.text:SetJustifyH("LEFT")
 
-    -- Link dialogs lead with the addon's logo, badged with where the link
+    -- Dialogs lead with the addon's logo. A link's is badged with where it
     -- goes (CurseForge, Discord, ...), so it's clear what's being copied.
     f.logo = f:CreateTexture(nil, "ARTWORK")
     f.logo:SetSize(36, 36)
@@ -114,18 +114,20 @@ local function open(spec, prompt)
     local f = build()
     spec.prompt = prompt
     Dialog.current = spec
-    f.title:SetText(spec.title or HC.name)
+    -- Several addons share this look, so every dialog says whose it is.
+    local title = spec.title or HC.name
+    if not title:find(HC.name, 1, true) then title = HC.name .. ": " .. title end
+    f.title:SetText(title)
     f.text:SetText(spec.text or "")
     f.error:SetText("")
     f.accept:SetText(spec.accept or (prompt and "OK" or "Yes"))
     f.cancel:SetText(spec.cancel or (prompt and "Cancel" or "No"))
     f.accept:SetShown(not spec.link)
     f.box:SetShown(prompt)
-    f:SetHeight(prompt and 140 or 104)
     -- A link is shown whole: wide enough for the full URL, logo and badge.
     local link = spec.link == true
-    local logo = link and HC.spec and HC.spec.icon or nil
-    f:SetWidth(link and 420 or 340)
+    local logo = HC.spec and HC.spec.icon or nil
+    f:SetWidth(link and 420 or logo and 384 or 340)
     f.logo:SetShown(logo ~= nil)
     if logo then f.logo:SetTexture(logo) end
     local badge = logo and spec.icon or nil
@@ -136,6 +138,8 @@ local function open(spec, prompt)
     f.title:SetPoint("TOPLEFT", indent, -14)
     f.text:SetPoint("TOPLEFT", indent, -34)
     f.text:SetPoint("TOPRIGHT", -16, -34)
+    -- A question can run to several lines, so it pushes the buttons down.
+    f:SetHeight(prompt and 140 or math.max(104, 82 + (f.text:GetStringHeight() or 0)))
     if prompt then
         if f.box.SetMaxLetters then f.box:SetMaxLetters(link and 0 or spec.maxLetters or 32) end
         f.box:SetText(spec.default or "")
