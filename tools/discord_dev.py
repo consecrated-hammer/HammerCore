@@ -50,16 +50,19 @@ def stamped(toc: Path) -> str | None:
     return match.group(1) if match else None
 
 
-def staged_build(name: str, clients: list[str] | None = None) -> tuple[str, Path, dict[str, Path]]:
+def staged_build(name: str, clients: list[str] | None = None,
+                 roots: dict[str, Path] | None = None) -> tuple[str, Path, dict[str, Path]]:
     """The common dev version, a base folder and each client's stamped TOC.
 
     With clients, only those staged copies are packaged: staging one client
-    leaves the other on its older -devN, which must not block the post.
+    leaves the other on its older -devN, which must not block the post. stage.py
+    passes roots, the build it just installed, as the mirror lags behind Mythic.
     """
     tocs, base = {}, None
     for client, (root, pattern) in CLIENTS.items():
         if clients is not None and client not in clients:
             continue
+        root = roots[client] if roots else root
         toc = root / name / pattern.format(name=name)
         if toc.is_file() and stamped(toc):
             tocs[client], base = toc, base or root / name
@@ -114,9 +117,9 @@ def post(url: str, message: str, archive: Path) -> dict:
 
 
 def publish(source: Path, note: str = "", dry_run: Path | None = None,
-            clients: list[str] | None = None) -> Path:
+            clients: list[str] | None = None, roots: dict[str, Path] | None = None) -> Path:
     name = source.name
-    version, base, tocs = staged_build(name, clients)
+    version, base, tocs = staged_build(name, clients, roots)
     clients = " + ".join(LABELS[c] for c in tocs)
     with tempfile.TemporaryDirectory() as temp:
         archive = build_zip(name, version, base, tocs, dry_run or Path(temp))

@@ -12,6 +12,7 @@ and HammerCore uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Short commands such as `/qs` are listed under the full command in help and on the Commands page.
 - Section headers on settings pages are larger, gold and set further apart, so each group stands out.
 - The mouse wheel scrolls the settings page over a slider, and steps the slider only while its value is being typed, so scrolling can't get stuck on a slider or change it by accident.
+- Tools: `stage.py` stages straight to Mythic and Bianca's shares and checks every copy first. New `mythic.py` reads installed versions and saved settings, `release.py` checks and publishes a release, and `blizzard_ui.py` searches Blizzard's interface code.
 
 ## [0.5.5] - 2026-11-16
 

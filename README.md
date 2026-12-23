@@ -392,19 +392,31 @@ Classic. Everything else follows from the colour roles.
 | `tools/sync.py <addon>` | Vendor `src/` into `<addon>/Libs/HammerCore`, pinned to HEAD (commit first) |
 | `tools/check.py <addon>` | Fail if the vendored copy differs from its pinned commit, or a flights addon doesn't declare LibTaxiData (required or optional) |
 | `tools/toc_check.py <addon>` | Fail if a TOC does not load exactly the addon's Lua files, following XML |
-| `tools/stage.py <addon>` | Stage `-devN` builds into the Retail and Forever client folders. Add `--discord [--note TEXT]` to post the zip too |
+| `tools/stage.py <addon>` | Stage a `-devN` build for every client the addon supports: Mythic over SFTP, and Bianca where the addon is already installed. `--everywhere` adds it for Bianca, `--client` picks one client, `--mirror` goes through Syncthing when Mythic is off, `--discord [--note TEXT]` posts the zip too |
+| `tools/mythic.py versions [Addon ...]` | Read-only: which version of each addon is installed on Mythic and in Bianca's shares |
+| `tools/mythic.py settings <Addon>` | Read-only: an addon's saved settings from Mythic. `--find TEXT` shows matching lines, `--output DIR` keeps the files |
+| `tools/release.py <addon> --version X` | Check that a release is ready: clean, pushed `main`, unused tag, `release_check.py` and Lint. `--publish` then tags it, waits for the build and checks the zip and the CurseForge upload. `--verify` checks a release that's already out |
+| `tools/blizzard_ui.py <pattern>` | Search Blizzard's interface code for Retail and Forever, from local copies that update daily. `--client`, `--path GLOB` and `-l` narrow it |
 | `tools/discord_dev.py <addon>` | Zip the staged dev build and post it to the Discord dev-builds channel (`DEV_BUILDS_WEBHOOK_URL` in the host automation env). `--dry-run DIR` builds without posting |
 | `tools/new_addon.py <Name>` | Scaffold a new addon |
 | `tools/release_check.py <addon> --version X` | Run every release check (TOCs, TOC version, What's new, vendored HammerCore, Lua and Python tests, CHANGELOG heading, clean tree) and print one PASS or FAIL. `--allow-dirty` warns instead, `--skip-tests` skips tests, `--lua PATH` uses a local Lua instead of Docker |
 | `tools/status.py` | Show what's parked in every addon repo: uncommitted files, unpushed commits, vendored HammerCore, staged dev builds, `[Unreleased]` notes and CurseForge descriptions waiting to be pasted. `--write` updates the wiki's Addon status page |
 | `tools/cf_description.py <Addon>` | Compare each live CurseForge description with its wiki file and fill the editor when they differ, with a screenshot. `--all` does every addon; `--save` saves and checks the result. Drives the `cf-browser` container's logged-in Chromium (see `/mnt/docker/infra/docs/cf-browser.md`) |
 
-On BatServer, staging a canonical addon checkout into the client folders
-refreshes the AKW code index once with CUDA. A refresh failure prints a warning
-after the build has been staged. Scratch output directories skip the refresh.
+`stage.py` uploads each build to `.<Name>.new` beside the installed addon and
+compares every file. Only when every copy matches does it rename the build into
+place, and then it deletes the old copy. To go back, stage an older commit.
+The dev number is one above the highest found on Mythic, in Bianca's shares and
+in the local Syncthing folders. The addresses, logins and Bianca's folders are
+in `/mnt/docker/infra/config/wow-addons/stage-targets.json`, outside this
+public repository.
 
-Run `python3 tests/test_tools.py` for the scaffold and staging checks. The
-suite uses Lua 5.1 on PATH when available and otherwise uses the same Docker
+Staging also refreshes the AKW code index with CUDA. If that fails it prints a
+warning, and the build is still staged. `--output DIR` skips the refresh.
+
+Run `python3 tests/test_tools.py` for the scaffold checks,
+`tests/test_stage_targets.py` for staging and `tests/test_release.py` for
+releases; the last two use stand-ins for SFTP and GitHub. `test_tools.py` uses Lua 5.1 on PATH when available and otherwise uses the same Docker
 runtime as the release checker.
 
 Never edit an addon's `Libs/HammerCore` directly. Change HammerCore, test,

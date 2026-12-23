@@ -27,7 +27,10 @@ jobs:
       - name: Install Lua 5.1
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1
       - name: Scaffold, vendor, check and stage an addon
-        run: python3 tests/test_tools.py
+        run: |
+          python3 tests/test_tools.py
+          python3 tests/test_stage_targets.py
+          python3 tests/test_release.py
       - name: What's new release check
         run: python3 tests/test_whatsnew_check.py
       - name: Validate curated quiz data and generated category files

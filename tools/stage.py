@@ -1,25 +1,41 @@
 #!/usr/bin/env python3
-"""Stage a runtime-only copy of an addon into the Syncthing client folders.
+"""Stage a dev build of an addon on Mythic and in Bianca's Syncthing shares.
 
-Usage: stage.py <addon-dir> [--client retail|forever|both] [--output DIR] [--discord [--note TEXT]]
+Usage: stage.py <addon-dir> [--client retail|forever|both] [--everywhere] [--discord [--note TEXT]]
+       stage.py <addon-dir> --mirror | --output DIR
 
-By default it stages every client the addon ships a TOC for.
+By default it stages every client the addon ships a TOC for: straight to
+Mythic over SFTP, and to Bianca's copy when the addon is already installed
+there. --everywhere adds it for Bianca too. Every copy is read back and
+compared before anything installed changes. No rollback copy is kept: to go
+back, stage an older commit from git.
+
+--mirror writes to Kevin's Syncthing folders instead, for when Mythic is off.
+--output builds into DIR and installs nothing.
 
 Each client receives the whole runtime folder with every TOC, and the TOC
 that client loads is stamped with an incrementing -devN version, so an
-in-game `/<cmd> version` identifies exactly which build is loaded.
+in-game `/<cmd> version` identifies exactly which build is loaded. The number
+is one above the highest found on Mythic, in the mirror and in Bianca's shares.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
+import fcntl
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mythic  # noqa: E402
+from stage_targets import FolderTarget, SftpTarget, StageError  # noqa: E402
 
 CLIENTS = {
     "retail": (Path("/mnt/backup/syncthing/kevin/wow-interface/AddOns"), "{name}.toc"),
@@ -109,18 +125,78 @@ def refresh_search_index(source: Path) -> None:
     if source.parent != ADDON_SOURCES:
         return
     command = Path.home() / ".local/bin/akw-search-poc"
-    try:
-        subprocess.run(
-            [str(command), "code", "sync"],
-            env={**os.environ, "AKW_FASTEMBED_PROVIDER": "cuda"},
-            stdout=subprocess.DEVNULL,
-            timeout=300,
-            check=True,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        print(f"Staged successfully. Code search refresh failed ({exc}).", file=sys.stderr)
-    else:
-        print("Code search index refreshed with CUDA.")
+    # The sync refuses to publish if any indexed file changes while it runs,
+    # which other sessions cause, so one more try usually gets there.
+    for last in (False, True):
+        try:
+            subprocess.run([str(command), "code", "sync"], env={**os.environ, "AKW_FASTEMBED_PROVIDER": "cuda"},
+                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=300, check=True)
+        except (OSError, subprocess.SubprocessError) as exc:
+            if last or isinstance(exc, (OSError, subprocess.TimeoutExpired)):
+                reason = (getattr(exc, "stderr", None) or str(exc)).strip().splitlines()[-1]
+                print(f"Staged successfully. Code search refresh failed ({reason}).", file=sys.stderr)
+                return
+        else:
+            print("Code search index refreshed with CUDA.")
+            return
+
+
+@contextlib.contextmanager
+def only_one(name: str):
+    """Two sessions staging one addon would pick the same number."""
+    with open(Path(tempfile.gettempdir()) / f"hammercore-stage-{name}.lock", "a") as stream:
+        try:
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit(f"{name} is already being staged") from None
+        yield
+
+
+def each(work, targets: list) -> list[str]:
+    """Run work on every target at once and return what failed."""
+    def attempt(target):
+        try:
+            work(target)
+        except (StageError, mythic.SftpError, OSError) as exc:
+            return f"{target.label} {target.client}: {exc}"
+    with ThreadPoolExecutor() as pool:
+        return [problem for problem in pool.map(attempt, targets) if problem]
+
+
+def install(source: Path, name: str, clients: list[str], everywhere: bool, packages: Path) -> str:
+    """Stage to Mythic and Bianca. Leaves the build in packages/<client>/<name>."""
+    config = mythic.targets()
+    targets = [SftpTarget("Mythic", c, mythic.interface(c)) for c in clients]
+    skipped = []
+    for client in clients:
+        root = config.get("bianca", {}).get(client)
+        if root and (everywhere or (Path(root) / name).is_dir()):
+            targets.append(FolderTarget("Bianca", client, Path(root)))
+        elif root:
+            skipped.append(client)
+    with tempfile.TemporaryDirectory() as temp, ThreadPoolExecutor() as pool:
+        # Both clients share one number, so both count even when staging one.
+        jobs = [pool.submit(mythic.fetch_tocs, mythic.interface(c), [name, f".{name}.previous"], Path(temp) / c)
+                for c in CLIENTS]
+        for job in jobs:
+            job.result()
+        roots = [Path(temp) / c for c in CLIENTS] + [root for root, _ in CLIENTS.values()]
+        roots += [Path(root) for root in config.get("bianca", {}).values()]
+        version = dev_version(source / CLIENTS[clients[0]][1].format(name=name), name, roots)
+    for client in clients:
+        stage(source, name, packages / client, CLIENTS[client][1].format(name=name), version)
+    problems = each(lambda t: t.prepare(packages / t.client / name), targets)
+    if problems:
+        raise SystemExit("Nothing was changed.\n" + "\n".join(problems))
+    problems = each(lambda t: t.swap(packages / t.client / name, version), targets)
+    for target in targets:
+        if not any(p.startswith(f"{target.label} {target.client}:") for p in problems):
+            print(f"Staged {name} {version} on {target.label} {target.client}", flush=True)
+    for client in skipped:
+        print(f"Skipped Bianca {client}: {name} isn't installed there (--everywhere adds it)")
+    if problems:
+        raise SystemExit("Not staged everywhere:\n" + "\n".join(problems))
+    return version
 
 
 def main() -> int:
@@ -128,7 +204,10 @@ def main() -> int:
     parser.add_argument("addon", type=Path)
     parser.add_argument("--client", choices=["retail", "forever", "both"],
                         help="default: every client the addon has a TOC for")
-    parser.add_argument("--output", type=Path, help="stage into DIR instead of the client folder")
+    where = parser.add_mutually_exclusive_group()
+    where.add_argument("--everywhere", action="store_true", help="also install it for Bianca where it's missing")
+    where.add_argument("--mirror", action="store_true", help="write to Kevin's Syncthing folders instead of Mythic")
+    where.add_argument("--output", type=Path, help="build into DIR and install nothing")
     parser.add_argument("--discord", action="store_true", help="then post the build zip to the Discord dev-builds channel")
     parser.add_argument("--note", default="", help="with --discord, one line about what changed")
     args = parser.parse_args()
@@ -142,6 +221,21 @@ def main() -> int:
             raise SystemExit(f"{name} has no client TOC")
     else:
         clients = [args.client]
+        if not (source / CLIENTS[args.client][1].format(name=name)).is_file():
+            raise SystemExit(f"{name} has no {args.client} TOC")
+    if args.discord and args.output:
+        raise SystemExit("--discord posts an installed build; drop --output")
+    if not (args.mirror or args.output):
+        with only_one(name), tempfile.TemporaryDirectory() as packages:
+            try:
+                install(source, name, clients, args.everywhere, Path(packages))
+            except mythic.SftpError as exc:
+                raise SystemExit(f"Nothing was changed. Mythic: {exc}\nIf it's off, --mirror stages through Syncthing.")
+            if args.discord:
+                from discord_dev import publish
+                publish(source, args.note, clients=clients, roots={c: Path(packages) / c for c in clients})
+        refresh_search_index(source)
+        return 0
     roots = [args.output] if args.output else [CLIENTS[c][0] for c in ("retail", "forever")]
     version = dev_version(source / CLIENTS[clients[0]][1].format(name=name), name, roots)
     staged_to_client = False
@@ -158,8 +252,6 @@ def main() -> int:
     if staged_to_client:
         refresh_search_index(source)
     if args.discord:
-        if args.output:
-            raise SystemExit("--discord posts the client-folder build; drop --output")
         from discord_dev import publish
         publish(source, args.note, clients=clients)
     return 0
