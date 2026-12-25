@@ -6,6 +6,8 @@ local HC = ns.HammerCore
 local Masque = {}
 HC.Masque = Masque
 
+local IconStyle = HC.IconStyle
+
 local HIGHLIGHT = "Interface\\Buttons\\ButtonHilight-Square"
 local groups = {}
 
@@ -135,16 +137,21 @@ end
 
 -- ── Button outlines ──────────────────────────────────────────────────────
 -- The shared border choices: the addon's own flat edge ("DEFAULT"), the
--- Blizzard action-bar frame, none, or Masque. Barforge's per-bar dropdown is
--- the model; each consumer supplies its own name for the default.
+-- shared icon styles (IconStyle.lua), the Blizzard action-bar frame, none, or
+-- Masque. Each consumer supplies its own name for the default.
 
 local ACTION_FRAME = "UI-HUD-ActionBar-IconFrame"
 local OUTLINE_INSET = { DEFAULT = 1, BLIZZARD = 2, NONE = 0 }
 
--- Dropdown choices; Masque is offered only while the library is loaded.
-function Masque.OutlineChoices(defaultLabel)
-    local values = { "DEFAULT", "BLIZZARD", "NONE" }
-    local labels = { defaultLabel, "Blizzard-style", "None" }
+-- Dropdown choices; Masque is offered only while the library is loaded. An
+-- addon whose default is a bare icon passes plain, which drops None.
+function Masque.OutlineChoices(defaultLabel, plain)
+    local values, labels = { "DEFAULT" }, { defaultLabel }
+    for _, style in ipairs(HC.IconStyle.order) do
+        values[#values + 1], labels[#labels + 1] = style, HC.IconStyle.styles[style].label
+    end
+    values[#values + 1], labels[#labels + 1] = "BLIZZARD", "Blizzard-style"
+    if not plain then values[#values + 1], labels[#labels + 1] = "NONE", "None" end
     if Masque.Library() then
         values[#values + 1], labels[#labels + 1] = "MASQUE", "Masque"
     end
@@ -180,9 +187,17 @@ local function hideBlizzardFrame(button)
     if button.hcActionSlot then button.hcActionSlot:Hide() end
 end
 
-local function drawOutline(button, style)
+local function drawOutline(button, style, skin)
     local Theme = HC.Theme
     hideBlizzardFrame(button)
+    IconStyle.Clear(button)
+    if IconStyle.Has(style) then
+        -- No fill behind: it would show past a rounded corner.
+        if button.SetBackdrop then button:SetBackdrop(nil) end
+        IconStyle.Draw(button, style, skin)
+        return
+    end
+    local plain = skin and skin.plain and style == "DEFAULT"
     if style == "BLIZZARD" then
         local getAtlas = C_Texture and C_Texture.GetAtlasInfo or GetAtlasInfo
         if getAtlas and getAtlas(ACTION_FRAME) and getAtlas(ACTION_SLOT) then
@@ -194,36 +209,44 @@ local function drawOutline(button, style)
             button:SetBackdropColor(Theme.Unpack("field"))
             button:SetBackdropBorderColor(0.72, 0.69, 0.62, 1)
         end
+    elseif plain then
+        if button.SetBackdrop then button:SetBackdrop(nil) end
     elseif style == "NONE" then
         Theme.Surface(button, "field")
     else
         Theme.Surface(button, "field", "edge")
     end
-    local inset = OUTLINE_INSET[style]
-    if button.icon then
-        button.icon:ClearAllPoints()
-        button.icon:SetPoint("TOPLEFT", inset, -inset)
-        button.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
+    local inset = plain and 0 or OUTLINE_INSET[style]
+    for _, icon in pairs({ button.icon, skin and skin.extra }) do
+        icon:ClearAllPoints()
+        icon:SetPoint("TOPLEFT", inset, -inset)
+        icon:SetPoint("BOTTOMRIGHT", -inset, inset)
     end
 end
 
 -- Applies a saved outline choice and returns the style actually drawn.
 -- skin = { id, name, size, secure } names the Masque group for "MASQUE";
--- without Masque the button falls back to the default edge.
+-- without Masque the button falls back to the default edge. plain makes the
+-- default a bare icon; extra and twin are IconStyle.Draw's.
 function Masque.Outline(button, style, skin)
     local secure = skin and skin.secure
     if cannotChangeSkin(secure) then return button.hcOutline end
-    if style == "MASQUE" and skin and Masque.Apply(button, skin.id, skin.name, skin.size, secure) then
+    if style == "MASQUE" and skin and skin.id and Masque.Library() then
+        -- Masque works on its own copy of the icon, so ours goes back first.
+        IconStyle.Clear(button)
+        Masque.Apply(button, skin.id, skin.name, skin.size, secure)
         hideBlizzardFrame(button)
         if button.SetBackdrop then button:SetBackdrop(nil) end
         button.hcOutline = "MASQUE"
         return "MASQUE"
     end
     if Masque.Clear(button, secure) then button.hcOutline = nil end
-    if not OUTLINE_INSET[style] then style = "DEFAULT" end
-    if button.hcOutline ~= style then
-        drawOutline(button, style)
-        button.hcOutline = style
+    if not (OUTLINE_INSET[style] or IconStyle.Has(style)) then style = "DEFAULT" end
+    -- Frames and thickness follow the size, so a resize redraws too.
+    local width, twin = button:GetWidth(), skin and skin.twin or false
+    if button.hcOutline ~= style or button.hcOutlineWidth ~= width or button.hcOutlineTwin ~= twin then
+        drawOutline(button, style, skin)
+        button.hcOutline, button.hcOutlineWidth, button.hcOutlineTwin = style, width, twin
     end
     return style
 end
