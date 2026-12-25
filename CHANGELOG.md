@@ -7,6 +7,7 @@ and HammerCore uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- The shared quiz bank grows to 2,320 questions, with 18 new categories covering holidays, mounts, pets, professions, dragons and more.
 - Questions and prompts show the addon's logo and name, so it's clear which addon is asking, and grow to fit longer text.
 - About leads with the addon's name and version, and its CurseForge and GitHub links open a box to copy them. Links an addon doesn't have are left out.
 - Short commands such as `/qs` are listed under the full command in help and on the Commands page.
