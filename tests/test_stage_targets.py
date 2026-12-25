@@ -8,6 +8,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -87,6 +88,8 @@ class StageTargetsTests(unittest.TestCase):
             (self.source / toc).write_text("## Version: 1.2.0\nCore.lua\n")
         clients = {c: (self.mirror[c], stage.CLIENTS[c][1]) for c in mythic.CLIENTS}
         for change in (patch.object(mythic, "TARGETS", config), patch.object(stage, "CLIENTS", clients),
+                       patch.object(mythic, "STAGED", self.temp / "state/staged.json"),
+                       patch.object(mythic, "ADDON_SOURCES", self.temp / "src"),
                        patch.dict(os.environ, {"PATH": f"{fake.parent}:{os.environ['PATH']}",
                                                "FAKE_SFTP": str(self.temp / "pc")})):
             change.start()
@@ -172,6 +175,65 @@ class StageTargetsTests(unittest.TestCase):
             self.assertEqual(mythic.settings("Demo", "retail", "scale", self.temp / "saved"), 0)
         self.assertEqual(out.getvalue().count('["scale"] = 1'), 2)
         self.assertTrue((self.temp / "saved/B/Realm/Char/SavedVariables/Demo.lua").is_file())
+
+    def check(self) -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = mythic.check(["Demo"])
+        return code, out.getvalue()
+
+    def install(self, version: str) -> None:
+        (self.pc["retail"] / "Demo/Demo.toc").write_text(f"## Version: {version}\nCore.lua\n")
+
+    def tag(self, version: str, at: int) -> None:
+        git = ["git", "-C", str(self.source), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+        dates = {**os.environ, "GIT_COMMITTER_DATE": f"{at} +0000", "GIT_AUTHOR_DATE": f"{at} +0000"}
+        subprocess.run([*git, "init", "-q"], check=True)
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", version], check=True, env=dates)
+        subprocess.run([*git, "tag", f"v{version}"], check=True)
+
+    def test_check_notices_a_replaced_or_missing_build(self):
+        self.stage()
+        self.assertEqual(self.check(), (0, "Everything staged is still in place.\n"))
+        self.tag("1.1.0", 1_000_000_000)
+        self.install("1.1.0")
+        code, text = self.check()
+        self.assertEqual(code, 1)
+        self.assertIn("Demo on Mythic retail: 1.2.0-dev1 was staged, 1.1.0 has replaced it", text)
+        shutil.rmtree(self.pc["retail"] / "Demo")
+        self.assertIn("has gone", self.check()[1])
+
+    def test_check_accepts_the_release_and_mentions_an_old_dev_build(self):
+        self.stage()
+        self.tag("1.2.0", 4_000_000_000)
+        self.install("1.2.0")
+        code, text = self.check()
+        self.assertEqual(code, 0)
+        self.assertNotIn("retail", text)
+        self.assertIn("Demo on Mythic forever: still on 1.2.0-dev1, and 1.2.0 is out", text)
+
+    def test_check_accepts_a_dev_build_newer_than_its_base(self):
+        self.tag("1.2.0", 1_000_000_000)
+        self.stage()
+        self.assertEqual(self.check(), (0, "Everything staged is still in place.\n"))
+
+    def test_settings_for_one_character_and_saved_errors(self):
+        folder = self.temp / "pc/retail-wtf/Account/A/SavedVariables"
+        folder.mkdir(parents=True)
+        (folder / "Demo.lua").write_text(
+            'DemoDB = {\n["chars"] = {\n["Batty - Frostmourne"] = { ["scale"] = 2 },\n["Other - Frostmourne"] = { ["scale"] = 3 },\n},\n}\n')
+        (folder / "!BugGrabber.lua").write_text(
+            'BugGrabberDB = { ["errors"] = {\n{ ["message"] = "Demo/Core.lua:7: boom", ["stack"] = "[Interface/AddOns/Demo/Core.lua]:7: in f", ["counter"] = 4, ["time"] = "2026/12/25" },\n'
+            '{ ["message"] = "Else/Core.lua:1: other", ["stack"] = "" },\n} }\n')
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            mythic.settings("Demo", "retail", None, self.temp / "saved", "batty")
+            mythic.errors("Demo", "retail")
+        text = out.getvalue()
+        self.assertIn("scale = 2", text)
+        self.assertNotIn("scale = 3", text)
+        self.assertIn("4x  Demo/Core.lua:7: boom", text)
+        self.assertNotIn("other", text)
 
 
 if __name__ == "__main__":

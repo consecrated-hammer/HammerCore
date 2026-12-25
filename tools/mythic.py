@@ -1,16 +1,25 @@
 #!/usr/bin/env python3
-"""Read addon versions and saved settings straight from the gaming PC. Read-only.
+"""Read addon versions, settings and errors straight from the gaming PC. Read-only.
 
 Usage: mythic.py versions [Addon ...]
-       mythic.py settings <Addon> [--client retail|forever] [--find TEXT] [--output DIR]
+       mythic.py check [Addon ...]
+       mythic.py settings <Addon> [--client retail|forever] [--character NAME] [--find TEXT] [--output DIR]
+       mythic.py errors <Addon> [--client retail|forever]
 
 versions lists what is installed for each client, beside the other person's
 Syncthing copy. With no names it covers every addon in the source folder.
 
+check compares what is installed on both PCs with what stage.py last put there,
+and exits 1 when a dev build has been replaced, usually by CurseForge updating
+the addon, or has gone. It also says when a dev build's release is out.
+
 settings copies the addon's SavedVariables (account and per-character) to DIR,
 or a new temporary folder, and prints each path and when the game last wrote
 it. WoW writes them only on logout, exit or /reload. --find prints the matching
-lines. It works for any installed addon.
+lines, and --character prints what is saved under that character's name. It
+works for any installed addon.
+
+errors prints the Lua errors BugGrabber has saved that involve the addon.
 
 Host, logins and shares come from TARGETS, which lives in a private repository.
 """
@@ -18,18 +27,23 @@ Host, logins and shares come from TARGETS, which lives in a private repository.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import re
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
 TARGETS = Path("/mnt/docker/infra/config/wow-addons/stage-targets.json")
 ADDON_SOURCES = Path("/mnt/docker/apps/wow-addons")
+STAGED = Path.home() / ".local/state/wow-addons/staged.json"
+SAVED_LUA = Path(__file__).resolve().parent / "saved.lua"
 CLIENTS = ("retail", "forever")
+DEV = re.compile(r"-dev-?\d+$")
 VERSION = re.compile(r"^## Version:\s*(.+?)\s*$", re.MULTILINE)
 
 
@@ -131,40 +145,141 @@ def own_addons() -> list[str]:
                   and any((p / f"{p.name}{suffix}.toc").is_file() for suffix in ("", "_Camelot")))
 
 
-def versions(names: list[str]) -> int:
-    names = names or own_addons()
+def installed(names: list[str]) -> dict[str, dict[str, str | None]]:
+    """{addon: {"Mythic retail": version, ...}} for both PCs."""
     others = targets().get("bianca", {})
     with tempfile.TemporaryDirectory() as temp, ThreadPoolExecutor() as pool:
         jobs = {c: pool.submit(fetch_tocs, interface(c), names, Path(temp) / c) for c in CLIENTS}
         found = {c: job.result() for c, job in jobs.items()}
-        rows = [["Addon", "Mythic Retail", "Mythic Forever", "Bianca Retail", "Bianca Forever"]]
+        rows = {}
         for name in names:
-            row = [name] + [toc_version(found[c][name], name, c) if name in found[c] else None for c in CLIENTS]
-            row += [toc_version(Path(others[c]) / name, name, c) if c in others else None for c in CLIENTS]
-            rows.append([cell or "-" for cell in row])
+            rows[name] = {f"Mythic {c}": toc_version(found[c][name], name, c) if name in found[c] else None
+                          for c in CLIENTS}
+            rows[name].update({f"Bianca {c}": toc_version(Path(others[c]) / name, name, c) if c in others else None
+                               for c in CLIENTS})
+    return rows
+
+
+def versions(names: list[str]) -> int:
+    rows = [["Addon", "Mythic Retail", "Mythic Forever", "Bianca Retail", "Bianca Forever"]]
+    for name, found in installed(names or own_addons()).items():
+        rows.append([name] + [version or "-" for version in found.values()])
     widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
     for row in rows:
         print("  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip())
     return 0
 
 
-def settings(name: str, client: str, find: str | None, output: Path | None) -> int:
+def staged() -> dict:
+    return json.loads(STAGED.read_text(encoding="utf-8")) if STAGED.is_file() else {}
+
+
+def record_staged(name: str, version: str, places: list[str]) -> None:
+    """Remember what stage.py put where, for check."""
+    STAGED.parent.mkdir(parents=True, exist_ok=True)
+    with (STAGED.parent / "staged.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        record = staged()
+        for place in places:
+            record.setdefault(name, {})[place] = {"version": version, "at": int(time.time())}
+        part = STAGED.with_suffix(".part")
+        part.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        part.replace(STAGED)
+
+
+def released_at(name: str, version: str) -> int | None:
+    """When that version was tagged, or None if it hasn't been."""
+    result = subprocess.run(["git", "-C", str(ADDON_SOURCES / name), "for-each-ref", "--format=%(creatordate:unix)",
+                             f"refs/tags/v{version}"], capture_output=True, text=True)
+    return int(result.stdout) if result.stdout.strip() else None
+
+
+def verdict(name: str, now: str | None, last: dict | None) -> tuple[str, bool] | None:
+    """What to say about one installed copy, and whether it's a problem."""
+    if last and now != last["version"]:
+        if now is None:
+            return f"{last['version']} was staged and has gone", True
+        released = None if DEV.search(now) else released_at(name, now)
+        if released is None or released < last["at"]:
+            return f"{last['version']} was staged, {now} has replaced it", True
+        return None  # the release that came after the dev build
+    base = DEV.sub("", now or "")
+    if now and base != now and released_at(name, base):
+        # A dev build staged after its base was released is newer than it.
+        if not last or released_at(name, base) > last["at"]:
+            return f"still on {now}, and {base} is out", False
+    return None
+
+
+def check(names: list[str]) -> int:
+    record, wrong, said = staged(), False, False
+    for name, places in installed(names or own_addons()).items():
+        for place, now in places.items():
+            found = verdict(name, now, record.get(name, {}).get(place))
+            if found:
+                said, wrong = True, wrong or found[1]
+                print(f"{'!' if found[1] else ' '} {name} on {place}: {found[0]}")
+    if not said:
+        print("Everything staged is still in place.")
+    return 1 if wrong else 0
+
+
+def saved_files(name: str, client: str, output: Path) -> list[Path]:
+    """Copy an addon's SavedVariables, from every account and character."""
     plain_name(name)
     config = targets()["mythic"]
     share = Share(config, config["logins"][client]["wtf"])
     listing = share.run(*(f"-ls -1 /Account/{depth}/SavedVariables/{name}.lua" for depth in ("*", "*/*/*")))
     paths = [line.strip() for line in listing.splitlines() if line.startswith("/Account/")]
-    if not paths:
-        print(f"No saved settings for {name} on {client}.")
-        return 1
-    output = output or Path(tempfile.mkdtemp(prefix=f"{name}-{client}-settings-"))
     local = [output / path.removeprefix("/Account/") for path in paths]
     for path in local:
         path.parent.mkdir(parents=True, exist_ok=True)
-    share.run(*(f"get -p {quote(remote)} {quote(path)}" for remote, path in zip(paths, local)))
-    for path in local:
-        saved = datetime.fromtimestamp(path.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
-        print(f"{path}  saved {saved}, {path.stat().st_size:,} bytes")
+    if paths:
+        share.run(*(f"get -p {quote(remote)} {quote(path)}" for remote, path in zip(paths, local)))
+    return local
+
+
+def read_saved(mode: str, path: Path, wanted: str) -> str:
+    result = subprocess.run(["lua5.1", str(SAVED_LUA), mode, str(path), wanted], capture_output=True, text=True,
+                            errors="replace")
+    if result.returncode:
+        raise SystemExit(f"can't read {path}: {result.stderr.strip()}")
+    return result.stdout
+
+
+def when(path: Path) -> str:
+    return datetime.fromtimestamp(path.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
+
+
+def errors(name: str, client: str) -> int:
+    plain_name(name)
+    with tempfile.TemporaryDirectory() as temp:
+        files = saved_files("!BugGrabber", client, Path(temp))
+        if not files:
+            print(f"BugGrabber has saved nothing on {client}.")
+            return 1
+        for path in files:
+            text = read_saved("errors", path, name)
+            print(f"{path.relative_to(temp).parts[0]} on {client}, saved {when(path)}: "
+                  + ("" if text else f"no {name} errors"))
+            print(text, end="")
+    return 0
+
+
+def settings(name: str, client: str, find: str | None, output: Path | None, character: str | None = None) -> int:
+    output = output or Path(tempfile.mkdtemp(prefix=f"{plain_name(name)}-{client}-settings-"))
+    files = saved_files(name, client, output)
+    if not files:
+        print(f"No saved settings for {name} on {client}.")
+        return 1
+    for path in files:
+        print(f"{path}  saved {when(path)}, {path.stat().st_size:,} bytes")
+        if character:
+            parts = path.relative_to(output).parts  # account, realm, character, ...
+            if len(parts) == 5 and parts[2].lower() == character.lower():
+                print(path.read_text(encoding="utf-8", errors="replace"), end="")
+            elif len(parts) == 3:
+                print(read_saved("character", path, character), end="")
         if find:
             for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
                 if find.lower() in line.lower():
@@ -177,16 +292,26 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     listing = commands.add_parser("versions", help="installed versions on both PCs")
     listing.add_argument("addons", nargs="*")
+    checking = commands.add_parser("check", help="has anything replaced a staged build?")
+    checking.add_argument("addons", nargs="*")
+    broken = commands.add_parser("errors", help="Lua errors BugGrabber saved for an addon")
+    broken.add_argument("addon")
+    broken.add_argument("--client", choices=CLIENTS, help="default: both")
     saved = commands.add_parser("settings", help="copy an addon's saved settings here")
     saved.add_argument("addon")
     saved.add_argument("--client", choices=CLIENTS, default="retail")
+    saved.add_argument("--character", metavar="NAME", help="print what is saved under this character's name")
     saved.add_argument("--find", metavar="TEXT", help="print lines containing TEXT")
     saved.add_argument("--output", type=Path)
     args = parser.parse_args()
     try:
         if args.command == "versions":
             return versions(args.addons)
-        return settings(args.addon, args.client, args.find, args.output)
+        if args.command == "check":
+            return check(args.addons)
+        if args.command == "errors":
+            return min(errors(args.addon, client) for client in ([args.client] if args.client else CLIENTS))
+        return settings(args.addon, args.client, args.find, args.output, args.character)
     except SftpError as exc:
         print(f"Mythic: {exc}", file=sys.stderr)
         return 1

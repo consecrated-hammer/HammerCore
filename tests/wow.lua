@@ -6,6 +6,7 @@ local wow = { printed = {}, frames = {}, regions = {}, reloads = 0, popups = {},
 
 local Widget = {}
 local methods = {}
+wow.methods = methods -- client.lua adds combat protection and real events here
 
 -- Like the client, showing a hidden frame runs its OnShow.
 function methods:Show()

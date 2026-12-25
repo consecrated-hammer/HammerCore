@@ -7,7 +7,8 @@ Usage: stage.py <addon-dir> [--client retail|forever|both] [--everywhere] [--dis
 By default it stages every client the addon ships a TOC for: straight to
 Mythic over SFTP, and to Bianca's copy when the addon is already installed
 there. --everywhere adds it for Bianca too. Every copy is read back and
-compared before anything installed changes. No rollback copy is kept: to go
+compared before anything installed changes, and `mythic.py check` later says if
+something has replaced it. No rollback copy is kept: to go
 back, stage an older commit from git.
 
 --mirror writes to Kevin's Syncthing folders instead, for when Mythic is off.
@@ -189,9 +190,10 @@ def install(source: Path, name: str, clients: list[str], everywhere: bool, packa
     if problems:
         raise SystemExit("Nothing was changed.\n" + "\n".join(problems))
     problems = each(lambda t: t.swap(packages / t.client / name, version), targets)
-    for target in targets:
-        if not any(p.startswith(f"{target.label} {target.client}:") for p in problems):
-            print(f"Staged {name} {version} on {target.label} {target.client}", flush=True)
+    done = [t for t in targets if not any(p.startswith(f"{t.label} {t.client}:") for p in problems)]
+    mythic.record_staged(name, version, [f"{t.label} {t.client}" for t in done])
+    for target in done:
+        print(f"Staged {name} {version} on {target.label} {target.client}", flush=True)
     for client in skipped:
         print(f"Skipped Bianca {client}: {name} isn't installed there (--everywhere adds it)")
     if problems:

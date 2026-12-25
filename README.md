@@ -394,7 +394,11 @@ Classic. Everything else follows from the colour roles.
 | `tools/toc_check.py <addon>` | Fail if a TOC does not load exactly the addon's Lua files, following XML |
 | `tools/stage.py <addon>` | Stage a `-devN` build for every client the addon supports: Mythic over SFTP, and Bianca where the addon is already installed. `--everywhere` adds it for Bianca, `--client` picks one client, `--mirror` goes through Syncthing when Mythic is off, `--discord [--note TEXT]` posts the zip too |
 | `tools/mythic.py versions [Addon ...]` | Read-only: which version of each addon is installed on Mythic and in Bianca's shares |
-| `tools/mythic.py settings <Addon>` | Read-only: an addon's saved settings from Mythic. `--find TEXT` shows matching lines, `--output DIR` keeps the files |
+| `tools/mythic.py check [Addon ...]` | Read-only: whether anything, usually a CurseForge update, has replaced a build `stage.py` installed. Exits 1 if so |
+| `tools/mythic.py settings <Addon>` | Read-only: an addon's saved settings from Mythic. `--character NAME` shows what's saved for one character, `--find TEXT` shows matching lines, `--output DIR` keeps the files |
+| `tools/mythic.py errors <Addon>` | Read-only: the Lua errors and blocked actions BugGrabber has saved for an addon, with dates |
+| `tools/client_check.py <addon>` | Run the addon in a simulated Retail and Forever client, as every class, and list Lua errors, blocked actions, missing APIs and settings problems. See [Simulated client](#simulated-client) |
+| `tools/spell_check.py <addon>` | Compare the addon's spell lists with the game's own tables for each client: missing IDs, wrong names, wrong classes, missing ranks, and dispels or long buffs it doesn't list |
 | `tools/release.py <addon> --version X` | Check that a release is ready: clean, pushed `main`, unused tag, `release_check.py` and Lint. `--publish` then tags it, waits for the build and checks the zip and the CurseForge upload. `--verify` checks a release that's already out |
 | `tools/blizzard_ui.py <pattern>` | Search Blizzard's interface code for Retail and Forever, from local copies that update daily. `--client`, `--path GLOB` and `-l` narrow it |
 | `tools/discord_dev.py <addon>` | Zip the staged dev build and post it to the Discord dev-builds channel (`DEV_BUILDS_WEBHOOK_URL` in the host automation env). `--dry-run DIR` builds without posting |
@@ -440,6 +444,25 @@ python3 tests/test_tools.py   # needs lua5.1 and a committed checkout
 
 `tests/wow.lua` is a small headless WoW API. It is vendored into each addon
 as `tests/hammercore/wow.lua` for its own tests.
+
+### Simulated client
+
+`tests/client.lua` builds on `wow.lua` to act more like the game. Values
+Blizzard's docs mark as secret raise an error when they're compared, protected
+frames refuse changes in combat, and only the APIs and events of the chosen
+client exist. `tools/client_check.py <addon>` logs in, opens every window and
+settings page, flips every switch, then goes through zoning, a dungeon, combat,
+death, flying, form and talent changes, logout and a reload. It takes about
+seven seconds an addon and needs `lua5.1` and Blizzard's code, which
+`blizzard_ui.py` downloads.
+
+- `--client`, `--class` and `--quick` narrow the run. `--unrun` lists functions
+  that never ran, because a clean result says nothing about those.
+- `fit` findings are estimates of text width and don't fail the check.
+- It can't notice `if secret then`, or a secret compared with an ordinary value.
+- `<addon>/tests/client_setup.lua` can add stand-ins, such as another addon.
+- Settled findings go in `<addon>/tests/client_check_ignore.txt`, and in
+  `spell_check_ignore.txt` for `spell_check.py`.
 
 ## Licence
 
