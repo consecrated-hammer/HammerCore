@@ -15,6 +15,7 @@ and HammerCore uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The mouse wheel scrolls the settings page over a slider, and steps the slider only while its value is being typed, so scrolling can't get stuck on a slider or change it by accident.
 - Tools: `stage.py` stages straight to Mythic and Bianca's shares and checks every copy first. New `mythic.py` reads installed versions and saved settings, `release.py` checks and publishes a release, and `blizzard_ui.py` searches Blizzard's interface code.
 - Tools: `client_check.py` runs an addon in a simulated Retail and Forever client and finds errors, blocked actions, missing APIs and settings problems. `spell_check.py` compares spell lists with the game's data. `mythic.py` can also show saved errors, one character's settings, and whether CurseForge has replaced a staged build.
+- Tools: `locale_check.py` finds addon code that only works when the game is in English.
 
 ## [0.5.5] - 2026-11-16
 
