@@ -34,6 +34,7 @@ jobs:
           python3 tests/test_client_check.py
           python3 tests/test_spell_check.py
           python3 tests/test_locale_check.py
+          python3 tests/test_rank_addons.py
       - name: What's new release check
         run: python3 tests/test_whatsnew_check.py
       - name: Validate curated quiz data and generated category files
