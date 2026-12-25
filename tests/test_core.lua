@@ -170,7 +170,7 @@ do
     HC.Settings:Show()
     local names = {}
     for _, spec in ipairs(HC.Settings.order) do names[#names + 1] = spec.name end
-    equal(table.concat(names, ","), "Panel,Broken,Visibility,Learned,Commands,Troubleshooting,About",
+    equal(table.concat(names, ","), "Panel,Broken,Visibility,Learned,Commands,Troubleshooting,About,More addons",
         "main pages, Visibility, then addon and standard reference pages")
     equal(#HC.Settings.dividers, 1, "one divider separates the two sections")
     equal(HC.Settings.selected, "Panel", "the first page opens by default")

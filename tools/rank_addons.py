@@ -2,12 +2,12 @@
 """Rank Kevin's addons by CurseForge downloads per day, for the More addons page.
 
 Usage: rank_addons.py            show the ranking, change nothing
-       rank_addons.py --write    save the new order to data/addons.json
+       rank_addons.py --write    save the new order and rebuild the page's list
 
 Downloads per day is total downloads divided by days since launch, counting at
 least one day. Pinned addons stay on top whatever their numbers. To add an
-addon, give it an entry with its CurseForge project ID; --write fills in the
-launch date from its first file.
+addon, give it an entry like the others with its CurseForge project ID, and a
+logo in data/logos/; --write fills in the launch date from its first file.
 
 Counts come from api.cfwidget.com, a public lookup that needs no key. If any
 addon can't be read, nothing is saved, so a bad lookup can't shuffle the page.
@@ -22,6 +22,8 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
 from pathlib import Path
+
+import generate_addons
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "addons.json"
 URL = "https://api.cfwidget.com/{}"
@@ -86,6 +88,8 @@ def main(argv: list[str] | None = None, fetcher=fetch, path: Path = DATA, today:
         print("No change.")
     elif args.write:
         path.write_text("[\n" + ",\n".join("  " + json.dumps(addon) for addon in ranked) + "\n]\n", encoding="utf-8")
+        if path == DATA:
+            generate_addons.write()
         print(f"Saved {path.name}.")
     else:
         print("Out of date. Run with --write to save it.")

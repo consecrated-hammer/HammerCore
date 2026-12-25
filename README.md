@@ -403,7 +403,8 @@ Classic. Everything else follows from the colour roles.
 | `tools/release.py <addon> --version X` | Check that a release is ready: clean, pushed `main`, unused tag, `release_check.py` and Lint. `--publish` then tags it, waits for the build and checks the zip and the CurseForge upload. `--verify` checks a release that's already out |
 | `tools/blizzard_ui.py <pattern>` | Search Blizzard's interface code for Retail and Forever, from local copies that update daily. `--client`, `--path GLOB` and `-l` narrow it |
 | `tools/discord_dev.py <addon>` | Zip the staged dev build and post it to the Discord dev-builds channel (`DEV_BUILDS_WEBHOOK_URL` in the host automation env). `--dry-run DIR` builds without posting |
-| `tools/rank_addons.py` | Rank the addons in `data/addons.json` by CurseForge downloads per day since launch, with pinned ones on top. `--write` saves the order. The More addons page will use it |
+| `tools/rank_addons.py` | Rank the addons in `data/addons.json` by CurseForge downloads per day since launch, with pinned ones on top. `--write` saves the order and rebuilds the More addons page. Run it before syncing HammerCore for an addon release |
+| `tools/generate_addons.py` | Build the More addons page's list and logos from `data/addons.json` and `data/logos/`. `--check` fails if they're out of date |
 | `tools/new_addon.py <Name>` | Scaffold a new addon |
 | `tools/release_check.py <addon> --version X` | Run every release check (TOCs, TOC version, What's new, vendored HammerCore, Lua and Python tests, CHANGELOG heading, clean tree) and print one PASS or FAIL. `--allow-dirty` warns instead, `--skip-tests` skips tests, `--lua PATH` uses a local Lua instead of Docker |
 | `tools/status.py` | Show what's parked in every addon repo: uncommitted files, unpushed commits, vendored HammerCore, staged dev builds, `[Unreleased]` notes and CurseForge descriptions waiting to be pasted. `--write` updates the wiki's Addon status page |

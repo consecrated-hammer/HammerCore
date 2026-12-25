@@ -126,7 +126,7 @@ local function open(spec, prompt)
     f.box:SetShown(prompt)
     -- A link is shown whole: wide enough for the full URL, logo and badge.
     local link = spec.link == true
-    local logo = HC.spec and HC.spec.icon or nil
+    local logo = spec.logo or HC.spec and HC.spec.icon or nil
     f:SetWidth(link and 420 or logo and 384 or 340)
     f.logo:SetShown(logo ~= nil)
     if logo then f.logo:SetTexture(logo) end
@@ -166,11 +166,12 @@ function Dialog:Prompt(spec)
 end
 
 -- WoW can't open a browser, so a link opens selected in a box to copy.
--- spec = { title?, url, icon? }  icon is a HammerCore texture name, such as
--- "CurseForge.tga", shown as a badge on the addon's logo.
+-- spec = { title?, url, icon?, logo? }  icon is a HammerCore texture name, such
+-- as "CurseForge.tga", shown as a badge on the logo.  logo is a texture path
+-- that replaces this addon's own.
 function Dialog:Link(spec)
     return open({ title = spec.title or "Link", url = spec.url, link = true, default = spec.url,
-        icon = spec.icon, text = "Press Ctrl+C to copy, then paste it into your browser.",
+        icon = spec.icon, logo = spec.logo, text = "Press Ctrl+C to copy, then paste it into your browser.",
         cancel = "Close" }, true)
 end
 

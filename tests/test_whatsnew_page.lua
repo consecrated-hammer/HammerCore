@@ -48,7 +48,7 @@ do
     local saved = { hammerCore = { startupMessage = false } }
     local HC = start(saved)
     HC.Settings:Show("General")
-    equal(names(HC), "General,Visibility,What's new,Commands,Troubleshooting,About", "rail order")
+    equal(names(HC), "General,Visibility,What's new,Commands,Troubleshooting,About,More addons", "rail order")
     local badge = HC.Settings.buttons["What's new"].unreadBadge
     assert(badge, "the What's new rail button has a badge")
     equal(badge.shown, true, "the badge shows before the page is visited")

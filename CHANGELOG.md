@@ -7,6 +7,8 @@ and HammerCore uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- New **More addons** page, last under Reference: every other addon with its logo, a short description and a link to copy. Point at a card to flip it for more. New addons are tagged for their first 30 days, installed ones say so, and the order follows downloads per day.
+- Tools: `rank_addons.py` works out that order from CurseForge, and `generate_addons.py` builds the page's list and logos.
 - The shared quiz bank grows to 2,320 questions, with 18 new categories covering holidays, mounts, pets, professions, dragons and more.
 - Questions and prompts show the addon's logo and name, so it's clear which addon is asking, and grow to fit longer text.
 - About leads with the addon's name and version, and its CurseForge and GitHub links open a box to copy them. Links an addon doesn't have are left out.
