@@ -71,6 +71,21 @@ end
 function methods:GetHighlightTexture() return self.highlight end
 function methods:CreateFontString() return wow.CreateRegion(self, "FontString") end
 function methods:CreateTexture() return wow.CreateRegion(self, "Texture") end
+function methods:CreateMaskTexture() return wow.CreateRegion(self, "MaskTexture") end
+function methods:AddMaskTexture(mask)
+    self.masks = rawget(self, "masks") or {}
+    self.masks[mask] = true
+end
+function methods:RemoveMaskTexture(mask)
+    if rawget(self, "masks") then self.masks[mask] = nil end
+end
+function methods:SetTexCoord(...) self.texCoord = { ... } end
+function methods:GetTexCoord()
+    local c = rawget(self, "texCoord") or { 0, 1, 0, 1 }
+    if #c == 8 then return unpack(c) end
+    return c[1], c[3], c[1], c[4], c[2], c[3], c[2], c[4]
+end
+function methods:SetSwipeTexture(texture, ...) self.swipeTexture, self.swipeColour = texture, { ... } end
 function methods:Raise() self.raised = true end
 function methods:EnableMouse(enabled) self.mouseEnabled = enabled end
 function methods:SetBackdrop(backdrop) self.backdrop = backdrop end
