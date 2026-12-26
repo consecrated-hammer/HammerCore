@@ -7,6 +7,7 @@ and HammerCore uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- A click just beside a small button such as **Test** no longer flips the switch it shares a row with. These buttons can sit beside sliders too.
 - New **More addons** page, last under Reference: every other addon with its logo, a short description and a link to copy. Point at a card to flip it for more. New addons are tagged for their first 30 days, installed ones say so, and the order follows downloads per day.
 - Tools: `rank_addons.py` works out that order from CurseForge, and `generate_addons.py` builds the page's list and logos.
 - The shared quiz bank grows to 2,320 questions, with 18 new categories covering holidays, mounts, pets, professions, dragons and more.

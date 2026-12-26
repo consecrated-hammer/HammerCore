@@ -519,18 +519,37 @@ function UI.Check(panel, label, hint, y, get, set, width)
 end
 
 -- A small button inside a setting's cell, such as "Test" beside a sound
--- switch.  It sits left of the switch (or at the cell's right edge).
+-- switch or a volume slider.  It sits left of the control, or at the cell's
+-- right edge when there is none.
+--
+-- A switch toggles from anywhere in its cell, and the button is only about
+-- half the cell's height.  Its click area therefore reaches the cell's top and
+-- bottom and the control beside it, so a near miss presses the button instead
+-- of quietly turning the setting off.
 function UI.CellAction(row, text, width, hint)
-    local switch = row.hcCheckbox
-    local button = UI.Button(row, width or 52, 22)
-    if switch and switch.track then
-        button:SetPoint("RIGHT", switch.track, "LEFT", -14, 0)
-        switch.Text:SetPoint("RIGHT", button, "LEFT", -10, 0)
-        if button.SetFrameLevel and switch.GetFrameLevel then
-            button:SetFrameLevel((switch:GetFrameLevel() or 0) + 2)
-        end
+    local switch, slider = row.hcCheckbox, row.hcSlider
+    local track = switch and switch.track
+    local height = 22
+    local button = UI.Button(row, width or 52, height)
+    local left, right = 10, 14
+    if track then
+        button:SetPoint("RIGHT", track, "LEFT", -right, 0)
+        switch.Text:SetPoint("RIGHT", button, "LEFT", -left, 0)
+    elseif slider then
+        button:SetPoint("RIGHT", slider, "LEFT", -right, 0)
+        fitTitle(row, button)
     else
-        button:SetPoint("RIGHT", row, "RIGHT", -UI.CELL_INSET, 0)
+        right = UI.CELL_INSET
+        button:SetPoint("RIGHT", row, "RIGHT", -right, 0)
+        if switch then switch.Text:SetPoint("RIGHT", button, "LEFT", -left, 0) end
+    end
+    local over = switch or slider
+    if over and button.SetFrameLevel and over.GetFrameLevel then
+        button:SetFrameLevel((over:GetFrameLevel() or 0) + 2)
+    end
+    if switch and button.SetHitRectInsets then
+        local spare = math.max(0, ((row:GetHeight() or UI.CELL_H) - height) / 2)
+        button:SetHitRectInsets(-left, -right, -spare, -spare)
     end
     button:SetText(text)
     if hint then UI.AttachHint(button, text, hint) end
