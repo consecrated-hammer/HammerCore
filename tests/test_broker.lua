@@ -56,6 +56,15 @@ HC.Broker:SetText("early"); equal(writes, 0, "the same text isn't written again"
 HC.Broker:SetText("late"); equal(writes, 1, "a change is")
 equal(objects.TestAddon.text, "late", "and shows")
 
+
+-- Even well after login, from a bar that loads on demand.
+LibStub = nil
+HC = addon({ broker = {} })
+HC.Broker.events.scripts.OnEvent(HC.Broker.events, "PLAYER_LOGIN")
+library()
+HC.Broker.events.scripts.OnEvent(HC.Broker.events, "ADDON_LOADED", "SomeBar")
+assert(objects.TestAddon, "a late bar gets one")
+
 library(); HC = addon()
 equal(next(objects), nil, "addons opt in")
 
@@ -69,6 +78,18 @@ equal(entry.type, "launcher", "no text"); equal(entry.icon, "icon", "the addon's
 entry.OnClick(nil, "LeftButton"); equal(toggled, 1, "settings by default")
 entry.OnClick(nil, "RightButton"); equal(right, 1, "right-click is the minimap's")
 equal(lines(entry), "TestAddon|Click: settings|Right-click: menu", "the tooltip says so")
+
+-- An addon that hides itself in combat doesn't open from a bar either.
+library(); HC = addon({ broker = {}, hideInCombat = true })
+toggled, right = 0, 0
+HC.Settings.Toggle = function() toggled = toggled + 1 end
+HC.Minimap.RightClick = function() right = right + 1 end
+local calm = InCombatLockdown
+InCombatLockdown = function() return true end
+objects.TestAddon.OnClick(nil, "LeftButton"); objects.TestAddon.OnClick(nil, "RightButton")
+equal(toggled + right, 0, "no clicks in combat")
+InCombatLockdown = calm
+objects.TestAddon.OnClick(nil, "LeftButton"); equal(toggled, 1, "and back after it")
 
 local mini, own = 0, 0
 library(); HC = addon({ broker = {}, minimap = { leftClick = function() mini = mini + 1 end, leftClickLabel = "lock" } })

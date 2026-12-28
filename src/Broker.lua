@@ -37,6 +37,8 @@ local function leftClick()
 end
 
 function Broker.Click(_, button)
+    -- The minimap button is hidden then, but a bar stays put.
+    if HC.spec.hideInCombat and InCombatLockdown and InCombatLockdown() then return end
     if button == "RightButton" then return HC.Minimap:RightClick() end
     leftClick()()
 end
@@ -83,12 +85,13 @@ end
 
 function Broker:Start()
     if not HC.spec.broker or self:Create() or self.events then return end
-    -- The addon that brings the library may load after this one.
+    -- The addon that brings the library may load after this one, or much later
+    -- if it only loads on demand.
     local events = CreateFrame("Frame")
     self.events = events
+    events:RegisterEvent("ADDON_LOADED")
     events:RegisterEvent("PLAYER_LOGIN")
     events:SetScript("OnEvent", function(frame)
-        frame:UnregisterEvent("PLAYER_LOGIN")
-        self:Create()
+        if self:Create() then frame:UnregisterAllEvents() end
     end)
 end
