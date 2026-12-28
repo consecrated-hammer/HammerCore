@@ -22,6 +22,7 @@
     <Script file="ProfilesPage.lua"/>
     <Script file="Bindings.lua"/>
     <Script file="Minimap.lua"/>
+    <Script file="Broker.lua"/>
     <Script file="Flights.lua"/>
     <Script file="QuizData.lua"/>
     <Script file="Quiz_badquests.lua"/>

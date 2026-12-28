@@ -126,6 +126,12 @@ items). `HC.Minimap:OpenMenu(anchor)` opens the same menu from another frame.
 that still passes `minimap.rightClick` keeps its own behaviour, and the
 setting is hidden.
 
+**Data bars.** `spec.broker = {}` adds a launcher to Titan Panel and anything
+else that reads LibDataBroker. With `text = true` it's a data source, and
+`HC.Broker:SetText(text)` changes what it says. `tooltip(tooltip)` adds lines
+on hover, and `leftClick` replaces the minimap button's. HammerCore uses the
+library the bar brings and never embeds it, so with no bar nothing happens.
+
 **Settings search.** A search box at the bottom right of the settings header
 finds any setting by page, tab, label or tooltip and jumps to it with
 `Settings:Focus`. `HC.Settings:Search(query)` returns `{ page, tab, label,

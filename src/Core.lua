@@ -78,6 +78,11 @@ end
 --                            items. The "Minimap right-click" setting (Menu or
 --                            Settings) picks it. `rightClick` replaces all of
 --                            that and hides the setting, as before 0.5.0.
+--   broker                   { text = true?, icon?, tooltip = fn(tooltip)?,
+--                              leftClick = fn?, leftClickLabel = string|fn? }
+--                            an entry on Titan Panel and other data bars. With
+--                            `text`, HC.Broker:SetText(text) sets what it says.
+--                            Clicks match the minimap button by default.
 --   toggle, lock, unlock     { run = fn, help = "..." } shared verbs
 --   resetPosition            fn; resetSettings fn (defaults to a full wipe)
 --   window                   { width = n, height = n }
@@ -184,6 +189,7 @@ function HC:Start()
         self.combatFrame = frame
     end
     if self.Minimap then self.Minimap:Create() end
+    if self.Broker then self.Broker:Start() end
     if self.Settings then self.Settings:CreateLauncher() end
     if state and state.startupMessage then print(HC.LoginMessage(true)) end
     if self.WhatsNew then self.WhatsNew:Check() end
