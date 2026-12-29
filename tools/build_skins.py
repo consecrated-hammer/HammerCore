@@ -43,6 +43,11 @@ SKINS = {
     "moonwell": dict(name="Moonwell", lift=1.2, logo=86, title=298, glow=(130, 185, 200), amount=.36, cross=(205, 222, 232)),
 }
 WOOD = ("stable", "ivy", "forge")
+# These headers stop short of the window's edge, so the side posts lean in to
+# meet the corners: how far on the left and right, and over what height.
+# A window taller than HEIGHT mirrors the top of its posts, so it would need its own bend.
+LEAN = {"moonwell": (13, -8, 70), "crypt": (6, -5, 300), "tusk": (8, -5, 90)}
+TUCK = 14   # units a post carries on up behind the header frame
 
 
 # ---------------------------------------------------------------- image helpers
@@ -189,6 +194,63 @@ def frame_matte(art, limit, axis, board):
     return blur(k.astype(float), .7)
 
 
+def lean(art, wide, by, over, hold=None, empty=False):
+    """Slide the top of a side piece sideways, easing back to nothing lower down.
+
+    wide is its width in units.  Past hold units the art stays where it is.
+    """
+    h, w = art.shape[:2]
+    t = np.clip(1 - np.arange(h) * BODY / h / over, 0, 1)
+    slide = by * (t * t * (3 - 2 * t))[:, None]
+    x = (np.arange(w) + .5)[None, :] * wide / w
+    if hold:
+        slide = slide * np.clip((hold * 3 - x) / (hold * 2), 0, 1)
+    source = np.broadcast_to((x - slide) * w / wide - .5, (h, w))
+    near = np.clip(np.floor(source).astype(int), 0, w - 1)
+    far, part = np.minimum(near + 1, w - 1), np.clip(source - near, 0, 1)[..., None]
+    row = np.arange(h)[:, None]
+    colour, alpha = art[..., :3], (art[..., 3:] if art.shape[2] == 4 else np.full((h, w, 1), 255.))
+    if empty:
+        alpha = np.where(((source < 0) | (source > w - 1))[..., None], 0, alpha[row, near] * (1 - part) + alpha[row, far] * part)
+    else:
+        alpha = alpha[row, near] * (1 - part) + alpha[row, far] * part
+    colour = colour[row, near] * (1 - part) + colour[row, far] * part
+    return np.dstack([colour, alpha]) if art.shape[2] == 4 else colour
+
+
+def natural(colour, skin):
+    """Take the last of the key colour out of a thin strand, and the green it leaves behind."""
+    c = colour.copy()
+    if skin != "moonwell":   # whose flowers are meant to be purple
+        c[..., 2] = np.minimum(c[..., 2], c[..., 1] * .95)
+    if skin == "tusk":
+        c[..., 1] = np.minimum(c[..., 1], c[..., 0] * .8)
+    c[..., 1] = np.minimum(c[..., 1], np.maximum(c[..., 0], c[..., 2]) * 1.12)
+    return c
+
+
+def tuck(head, pieces):
+    """Carry the side pieces up behind the header's lower frame.
+
+    pieces are (art with alpha, x in units, width in units, brightness, height).
+    """
+    tall = TUCK * Z
+    low = head[-tall:]
+    solid = blur(low.max(2) / 255, .8) * 255 > 46
+    under = ~np.maximum.accumulate(solid[::-1], 0)[::-1]      # below the lowest bit of frame
+    depth = np.cumsum(under, 0)                               # how far below it
+    shade = np.clip(.35 + depth / (4 * Z), 0, 1)
+    shade = np.where(under.all(0), np.linspace(0, 1, tall)[:, None], shade)
+    for art, x, wide, light, height in pieces:
+        rows = round(art.shape[0] * TUCK / height)
+        top = resize_alpha(art[:rows, :, :3], art[:rows, :, 3] / 255, round(wide * Z), tall)[::-1]
+        a = round(x * Z)
+        b = min(low.shape[1], a + top.shape[1])
+        top = top[:, :b - a]
+        cover = top[..., 3:] / 255 * blur(under[:, a:b].astype(float), .6)[..., None]
+        low[:, a:b] = low[:, a:b] * (1 - cover) + top[..., :3] * light * shade[:, a:b, None] * cover
+
+
 def pad(a, w, h):
     """Into a power-of-two sheet, repeating the last pixels so nothing bleeds in."""
     return np.pad(a, ((0, h - a.shape[0]), (0, w - a.shape[1]), (0, 0)), mode="edge")
@@ -198,15 +260,6 @@ def build(skin):
     spec, out = SKINS[skin], OUTPUT / skin
     head, strands = header(skin)
     limit = 38 if skin == "stable" else 30
-    blp(out / "Header.blp", pad(head, 2048, 256), False)
-    low = head[HEADER * Z // 2:]
-    # judge each stretch of the frame against the board right above it
-    step, matte = 75 * Z, np.zeros(low.shape[:2])
-    for x in range(0, low.shape[1], step):
-        a, b = max(0, x - step // 2), min(low.shape[1], x + step + step // 2)
-        board = np.median(low[8 * Z:28 * Z, a:b].reshape(-1, 3), 0)
-        matte[:, x:x + step] = frame_matte(low[:, a:b], limit, 0, board)[:, x - a:x - a + step]
-    blp(out / "HeaderFrame.blp", pad(np.dstack([low, matte * 255]), 2048, 128), True)
 
     panel = load(f"{skin}-rail")
     key = np.minimum(panel[..., 0], panel[..., 2]) - panel[..., 1]
@@ -215,13 +268,24 @@ def build(skin):
     units = resize(panel[:, :wide], 512, round(tall * 1024 / BODY))
     top = units.shape[0] - 1024
     units = units[top:] if top >= 0 else np.concatenate([units[:-top][::-1], units])
-    blp(out / "Rail.blp", units, False)
     board = np.median(units[:, 100:430].reshape(-1, 3), 0)
-    strip = units[:, :64]
-    blp(out / "RailFrame.blp", np.dstack([strip, frame_matte(strip, limit, 1, board) * 255]), True)
+    strip = np.dstack([units[:, :64], frame_matte(units[:, :64], limit, 1, board) * 255])
+    left, right, over = LEAN.get(skin, (0, 0, 1))
+    tucked, plain = [], units.copy()
+    if left:
+        spill = np.clip(np.minimum(units[:, 490:, 0], units[:, 490:, 2]) - units[:, 490:, 1], 0, None)
+        units[:, 490:, 0] -= spill   # the key colour beside the divider
+        units[:, 490:, 2] -= spill
+        post = np.dstack([units, blur((blur(np.abs(units - board).max(2) / 255, .8) * 255 > limit).astype(float), .7) * 255])
+        post[:, 64:470, 3] = 0
+        post = lean(post, RAIL, left, over, 26)
+        units, strip = post[..., :3], lean(strip, RAIL / 8, left, over)
+        tucked.append((post, 0, RAIL, .6, BODY))
+    blp(out / "Rail.blp", units, False)
+    blp(out / "RailFrame.blp", strip, True)
 
     kx, ky = 512 / RAIL, 1024 / BODY
-    tile = units[int(20 * ky):int(420 * ky), int(24 * kx):int(190 * kx)]
+    tile = plain[int(20 * ky):int(420 * ky), int(24 * kx):int(190 * kx)]
     tile = resize(tile, 256, 512)
     mean = tile.mean((0, 1))
     tile = np.clip((mean + (tile - mean) * .8) * spec["lift"] + 3, 0, 255)
@@ -234,22 +298,47 @@ def build(skin):
         w[colour[..., 1] > colour[..., 0] * 1.12] = 0
         brown = grey(colour)[..., None] * np.array([1.5, .98, .55]) * .72
         colour = np.clip(colour * (1 - w[..., None]) + brown * w[..., None], 0, 255)
+    if skin in LEAN:
+        colour = natural(colour, skin)
     ew = round(colour.shape[1] * BODY / colour.shape[0])   # units
     per = colour.shape[1] / ew
     side = slice(round((ew - 60) * per), None)
-    blp(out / "Edge.blp", resize_alpha(colour[:, side], alpha[:, side], 128, 1024), True)
+    edge = resize_alpha(colour[:, side], alpha[:, side], 128, 1024)
+    if right:
+        edge = lean(edge, 60, right, over)
+        tucked.append((edge, WIDTH - 60, 60, 1, BODY))
+    blp(out / "Edge.blp", edge, True)
     foot = slice(-round(16 * colour.shape[0] / BODY), None)
     bar = resize_alpha(colour[foot, :side.start], alpha[foot, :side.start], 512, 32)
     blp(out / "Bar.blp", bar, True)
 
     colour, alpha = unkey(strands)
+    if skin in LEAN:
+        colour = natural(colour, skin)
     per = colour.shape[1] / WIDTH
     hang = round(colour.shape[0] / per * (1.12 if skin in WOOD else 1))   # units
     if hang > BODY:
         colour, alpha, hang = colour[:int(colour.shape[0] * BODY / hang)], alpha[:int(alpha.shape[0] * BODY / hang)], BODY
     band = round(40 * per)
     both = np.concatenate([colour[:, :band], colour[:, -band:]], 1), np.concatenate([alpha[:, :band], alpha[:, -band:]], 1)
-    blp(out / "Strands.blp", resize_alpha(*both, 128, 1024), True)
+    both = resize_alpha(*both, 128, 1024)
+    if left:   # hang is this sheet's height, not the whole side
+        scale = over * BODY / hang
+        both = np.concatenate([lean(both[:, :64], 40, left, scale, None, True), lean(both[:, 64:], 40, right, scale, None, True)], 1)
+        tucked += [(both[:, :64], 0, 40, 1, hang), (both[:, 64:], WIDTH - 40, 40, 1, hang)]
+    blp(out / "Strands.blp", both, True)
+
+    if tucked:
+        tuck(head, tucked)
+    blp(out / "Header.blp", pad(head, 2048, 256), False)
+    low = head[HEADER * Z // 2:]
+    # judge each stretch of the frame against the board right above it
+    step, matte = 75 * Z, np.zeros(low.shape[:2])
+    for x in range(0, low.shape[1], step):
+        a, b = max(0, x - step // 2), min(low.shape[1], x + step + step // 2)
+        above = np.median(low[8 * Z:28 * Z, a:b].reshape(-1, 3), 0)
+        matte[:, x:x + step] = frame_matte(low[:, a:b], limit, 0, above)[:, x - a:x - a + step]
+    blp(out / "HeaderFrame.blp", pad(np.dstack([low, matte * 255]), 2048, 128), True)
 
     parts = sprites(skin)
     sheet, rects, y = np.zeros((512, 512, 4)), {}, 0
@@ -279,7 +368,7 @@ def build(skin):
     rim = np.median(rim[rim[..., 3] > 200][:, :3], 0)
     lit = parts["cardsel"][:6, 60:-60, :3].reshape(-1, 3)
     bright = lambda a: np.percentile(luminance(a), 99)
-    clear = {"body": bright(tile), "rail": bright(units[:, int(26 * kx):int(196 * kx)][:int(420 * ky)]),
+    clear = {"body": bright(tile), "rail": bright(plain[:, int(26 * kx):int(196 * kx)][:int(420 * ky)]),
              "title": bright(head[30 * Z:74 * Z, spec["title"] * Z:(spec["title"] + 330) * Z]),
              "tabs": bright(head[84 * Z:100 * Z, spec["title"] * Z:(spec["title"] + 420) * Z]),
              "brand": bright(head[40 * Z:80 * Z, (spec["logo"] + 60) * Z:(spec["logo"] + 162) * Z]),
