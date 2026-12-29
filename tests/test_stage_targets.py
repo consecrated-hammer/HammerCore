@@ -137,6 +137,13 @@ class StageTargetsTests(unittest.TestCase):
         self.assertNotIn("MacBook", self.stage("--client", "retail"))
         self.assertEqual(self.version(self.mac, "forever"), "1.2.0-dev2")
 
+    def test_the_macbook_can_be_switched_off(self):
+        config = json.loads(mythic.TARGETS.read_text())
+        config["macbook"]["enabled"] = False
+        mythic.TARGETS.write_text(json.dumps(config))
+        self.assertNotIn("MacBook", self.stage())
+        self.assertEqual(list(self.mac.iterdir()), [])
+
     def test_the_macbook_being_away_stops_nothing(self):
         for drive in (self.temp / "pc/mac", self.mac.parent):  # asleep, then its drive unplugged
             away = self.temp / "away"

@@ -129,7 +129,7 @@ class AliasShare(Share):
 def macbook(client: str) -> Share | None:
     """Kevin's MacBook, for the clients it has. It may be asleep or away."""
     config = targets().get("macbook", {})
-    folder = config.get("interface", {}).get(client)
+    folder = config.get("enabled", True) and config.get("interface", {}).get(client)
     return AliasShare(config["ssh_host"], folder) if folder else None
 
 

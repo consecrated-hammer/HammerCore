@@ -421,7 +421,8 @@ compares every file. Only when every copy matches does it rename the build into
 place, and then it deletes the old copy. To go back, stage an older commit.
 The MacBook goes last and on its own: if it's asleep, away or missing its
 external drive, `stage.py` says it was skipped and the other copies still land.
-It gets the build with `--mirror` too.
+It gets the build with `--mirror` too. Set `enabled` under `macbook` in the
+targets file to turn it on or off.
 The dev number is one above the highest found on Mythic, on the MacBook, in
 Bianca's shares and in the local Syncthing folders. The addresses, logins and folders are
 in `/mnt/docker/infra/config/wow-addons/stage-targets.json`, outside this
