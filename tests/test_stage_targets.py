@@ -24,7 +24,8 @@ import stage  # noqa: E402
 FAKE = r'''#!/usr/bin/env python3
 import glob, os, shlex, shutil, sys
 root = os.path.join(os.environ["FAKE_SFTP"], sys.argv[-1].split("@")[0])
-far = lambda p: root + p
+here = ""
+far = lambda p: root + (p if p.startswith("/") else here + "/" + p)
 for line in sys.stdin.read().splitlines():
     print("sftp> " + line)
     soft, line = line.startswith("-"), line.lstrip("-")
@@ -33,7 +34,10 @@ for line in sys.stdin.read().splitlines():
     try:
         if os.environ.get("FAKE_FAIL") and os.environ["FAKE_FAIL"] in root + " " + line:
             raise OSError("told to fail")
-        if words[0] == "ls":
+        if words[0] == "cd":
+            here = args[0]
+            os.listdir(root + here)
+        elif words[0] == "ls":
             found = glob.glob(far(args[0])) if "*" in args[0] else [far(args[0]) + "/" + n for n in os.listdir(far(args[0]))]
             print("\n".join(f[len(root):] for f in found))
         elif words[0] == "get" and "-r" in words:
@@ -73,12 +77,14 @@ class StageTargetsTests(unittest.TestCase):
         self.pc = {c: self.temp / f"pc/{c}-iface/AddOns" for c in mythic.CLIENTS}
         self.bianca = {c: self.temp / f"bianca/{c}" for c in mythic.CLIENTS}
         self.mirror = {c: self.temp / f"mirror/{c}" for c in mythic.CLIENTS}
-        for folder in [*self.pc.values(), *self.bianca.values(), *self.mirror.values()]:
+        self.mac = self.temp / "pc/mac/Volumes/My Drive/Interface/AddOns"
+        for folder in [self.mac, *self.pc.values(), *self.bianca.values(), *self.mirror.values()]:
             folder.mkdir(parents=True)
         config = self.temp / "targets.json"
         config.write_text(json.dumps({
             "mythic": {"host": "pc", "host_key_alias": "pc", "identity": "key",
                        "logins": {c: {"interface": f"{c}-iface", "wtf": f"{c}-wtf"} for c in mythic.CLIENTS}},
+            "macbook": {"ssh_host": "mac", "interface": {"forever": "/Volumes/My Drive/Interface"}},
             "bianca": {c: str(p) for c, p in self.bianca.items()}}))
         self.source = self.temp / "src/Demo"
         (self.source / "Art").mkdir(parents=True)
@@ -122,6 +128,40 @@ class StageTargetsTests(unittest.TestCase):
         self.stage()
         self.assertEqual(self.version(self.bianca["forever"], "forever"), "1.2.0-dev2")
         self.assertFalse((self.bianca["retail"] / "Demo").exists())
+
+    def test_the_macbook_gets_forever_only_and_leaves_nothing_behind(self):
+        for number in (1, 2):
+            self.assertIn(f"1.2.0-dev{number} on MacBook forever", self.stage())
+            self.assertEqual(self.version(self.mac, "forever"), f"1.2.0-dev{number}")
+            self.assertEqual([p.name for p in self.mac.iterdir()], ["Demo"])
+        self.assertNotIn("MacBook", self.stage("--client", "retail"))
+        self.assertEqual(self.version(self.mac, "forever"), "1.2.0-dev2")
+
+    def test_the_macbook_being_away_stops_nothing(self):
+        for drive in (self.temp / "pc/mac", self.mac.parent):  # asleep, then its drive unplugged
+            away = self.temp / "away"
+            drive.rename(away)
+            self.assertIn("Skipped MacBook forever", self.stage())
+            away.rename(drive)
+        self.assertEqual(self.version(self.pc["forever"], "forever"), "1.2.0-dev2")
+        self.assertEqual(list(self.mac.iterdir()), [])
+
+    def test_a_macbook_failure_still_stages_the_rest(self):
+        self.stage()
+        with patch.dict(os.environ, {"FAKE_FAIL": "pc/mac put"}), self.assertRaises(SystemExit) as failed:
+            self.stage()
+        self.assertIn("MacBook forever", str(failed.exception))
+        self.assertEqual(self.version(self.pc["forever"], "forever"), "1.2.0-dev2")
+        self.assertEqual(self.version(self.mac, "forever"), "1.2.0-dev1")
+
+    def test_the_mirror_still_reaches_the_macbook_and_counts_it(self):
+        (self.mac / "Demo").mkdir()
+        (self.mac / "Demo/Demo_Camelot.toc").write_text("## Version: 1.2.0-dev6\n")
+        with patch.object(stage, "refresh_search_index"):
+            self.stage("--mirror")
+        self.assertEqual(self.version(self.mac, "forever"), "1.2.0-dev7")
+        self.assertEqual(self.version(self.mirror["forever"], "forever"), "1.2.0-dev7")
+        self.assertFalse((self.pc["forever"] / "Demo").exists())
 
     def test_number_counts_the_pc_the_mirror_and_the_other_client(self):
         for root, number in ((self.pc["forever"], 7), (self.mirror["retail"], 4)):

@@ -1,4 +1,4 @@
-"""Where stage.py installs a build: a PC over SFTP or a Syncthing share.
+"""Where stage.py installs a build: a PC or Mac over SFTP, or a Syncthing share.
 
 Both work in two steps. prepare() copies the build to .<Name>.new beside the
 installed addon and compares every byte. swap() then makes it live by renaming
@@ -45,8 +45,8 @@ class SftpTarget:
 
     def prepare(self, package: Path) -> None:
         name = package.name
-        new, previous = f"/AddOns/.{name}.new", f"/AddOns/.{name}.previous"
-        present = self.share.names("/AddOns")
+        new, previous = f"{self.share.addons}/.{name}.new", f"{self.share.addons}/.{name}.previous"
+        present = self.share.names(self.share.addons)
         self.installed = name in present
         if f".{name}.new" in present:
             self.share.run(*self._delete_commands(new))
@@ -59,20 +59,20 @@ class SftpTarget:
 
     def swap(self, package: Path, version: str) -> None:
         name = package.name
-        live, new, previous = f'"/AddOns/{name}"', f'"/AddOns/.{name}.new"', f'"/AddOns/.{name}.previous"'
+        live, new, previous = f'"{self.share.addons}/{name}"', f'"{self.share.addons}/.{name}.new"', f'"{self.share.addons}/.{name}.previous"'
         if self.installed:
             self.share.run(*self.remove_previous, f"rename {live} {previous}")
         try:
             self.share.run(f"rename {new} {live}")
         except SftpError:
-            if self.installed and name not in self.share.names("/AddOns"):
+            if self.installed and name not in self.share.names(self.share.addons):
                 self.share.run(f"rename {previous} {live}")
             raise
         with tempfile.TemporaryDirectory() as temp:
             fetch_tocs(self.share, [name], Path(temp))
             confirm(Path(temp) / name, name, self.client, version)
         if self.installed:
-            self.share.run(*self._delete_commands(f"/AddOns/.{name}.previous"))
+            self.share.run(*self._delete_commands(f"{self.share.addons}/.{name}.previous"))
 
 
 class FolderTarget:

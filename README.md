@@ -398,7 +398,7 @@ Classic. Everything else follows from the colour roles.
 | `tools/sync.py <addon>` | Vendor `src/` into `<addon>/Libs/HammerCore`, pinned to HEAD (commit first) |
 | `tools/check.py <addon>` | Fail if the vendored copy differs from its pinned commit, or a flights addon doesn't declare LibTaxiData (required or optional) |
 | `tools/toc_check.py <addon>` | Fail if a TOC does not load exactly the addon's Lua files, following XML |
-| `tools/stage.py <addon>` | Stage a `-devN` build for every client the addon supports: Mythic over SFTP, and Bianca where the addon is already installed. `--everywhere` adds it for Bianca, `--client` picks one client, `--mirror` goes through Syncthing when Mythic is off, `--discord [--note TEXT]` posts the zip too |
+| `tools/stage.py <addon>` | Stage a `-devN` build for every client the addon supports: Mythic over SFTP, Kevin's MacBook when it's awake, and Bianca where the addon is already installed. `--everywhere` adds it for Bianca, `--client` picks one client, `--mirror` goes through Syncthing when Mythic is off, `--discord [--note TEXT]` posts the zip too |
 | `tools/mythic.py versions [Addon ...]` | Read-only: which version of each addon is installed on Mythic and in Bianca's shares |
 | `tools/mythic.py check [Addon ...]` | Read-only: whether anything, usually a CurseForge update, has replaced a build `stage.py` installed. Exits 1 if so |
 | `tools/mythic.py settings <Addon>` | Read-only: an addon's saved settings from Mythic. `--character NAME` shows what's saved for one character, `--find TEXT` shows matching lines, `--output DIR` keeps the files |
@@ -419,8 +419,11 @@ Classic. Everything else follows from the colour roles.
 `stage.py` uploads each build to `.<Name>.new` beside the installed addon and
 compares every file. Only when every copy matches does it rename the build into
 place, and then it deletes the old copy. To go back, stage an older commit.
-The dev number is one above the highest found on Mythic, in Bianca's shares and
-in the local Syncthing folders. The addresses, logins and Bianca's folders are
+The MacBook goes last and on its own: if it's asleep, away or missing its
+external drive, `stage.py` says it was skipped and the other copies still land.
+It gets the build with `--mirror` too.
+The dev number is one above the highest found on Mythic, on the MacBook, in
+Bianca's shares and in the local Syncthing folders. The addresses, logins and folders are
 in `/mnt/docker/infra/config/wow-addons/stage-targets.json`, outside this
 public repository.
 

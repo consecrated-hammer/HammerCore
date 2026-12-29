@@ -1,23 +1,26 @@
 #!/usr/bin/env python3
-"""Stage a dev build of an addon on Mythic and in Bianca's Syncthing shares.
+"""Stage a dev build of an addon on Mythic, Kevin's MacBook and in Bianca's Syncthing shares.
 
 Usage: stage.py <addon-dir> [--client retail|forever|both] [--everywhere] [--discord [--note TEXT]]
        stage.py <addon-dir> --mirror | --output DIR
 
 By default it stages every client the addon ships a TOC for: straight to
 Mythic over SFTP, and to Bianca's copy when the addon is already installed
-there. --everywhere adds it for Bianca too. Every copy is read back and
+there. The MacBook gets every addon for the clients it has, and is skipped with
+a message when it's asleep or away. --everywhere adds the addon for Bianca too. Every copy is read back and
 compared before anything installed changes, and `mythic.py check` later says if
 something has replaced it. No rollback copy is kept: to go
 back, stage an older commit from git.
 
---mirror writes to Kevin's Syncthing folders instead, for when Mythic is off.
+--mirror writes to Kevin's Syncthing folders instead of Mythic, for when it's
+off. The MacBook still gets the build.
 --output builds into DIR and installs nothing.
 
 Each client receives the whole runtime folder with every TOC, and the TOC
 that client loads is stamped with an incrementing -devN version, so an
 in-game `/<cmd> version` identifies exactly which build is loaded. The number
-is one above the highest found on Mythic, in the mirror and in Bianca's shares.
+is one above the highest found on Mythic, on the MacBook, in the mirror and in
+Bianca's shares.
 """
 
 from __future__ import annotations
@@ -164,8 +167,41 @@ def each(work, targets: list) -> list[str]:
         return [problem for problem in pool.map(attempt, targets) if problem]
 
 
+def macbook_targets(name: str, clients: list[str], temp: Path) -> tuple[list, list[Path]]:
+    """The MacBook's targets if it answers, and copies of its TOCs for the dev number."""
+    found, roots = [], []
+    for client in CLIENTS:
+        share = mythic.macbook(client)
+        if not share:
+            continue
+        root = temp / f"macbook-{client}"
+        try:
+            mythic.fetch_tocs(share, [name, f".{name}.previous"], root)
+        except mythic.SftpError as exc:
+            if client in clients:
+                print(f"Skipped MacBook {client}: {exc}", flush=True)
+            continue
+        roots.append(root)
+        if client in clients:
+            found.append(SftpTarget("MacBook", client, share))
+    return found, roots
+
+
+def stage_macbook(name: str, version: str, targets: list, packages: dict[str, Path]) -> list[str]:
+    """Stage to the MacBook on its own, so it can't hold up the other copies."""
+    def work(target):
+        target.prepare(packages[target.client] / name)
+        target.swap(packages[target.client] / name, version)
+    problems = each(work, targets)
+    done = [t for t in targets if not any(p.startswith(f"{t.label} {t.client}:") for p in problems)]
+    mythic.record_staged(name, version, [f"{t.label} {t.client}" for t in done])
+    for target in done:
+        print(f"Staged {name} {version} on {target.label} {target.client}", flush=True)
+    return problems
+
+
 def install(source: Path, name: str, clients: list[str], everywhere: bool, packages: Path) -> str:
-    """Stage to Mythic and Bianca. Leaves the build in packages/<client>/<name>."""
+    """Stage to Mythic, Bianca and the MacBook. Leaves the build in packages/<client>/<name>."""
     config = mythic.targets()
     targets = [SftpTarget("Mythic", c, mythic.interface(c)) for c in clients]
     skipped = []
@@ -179,10 +215,11 @@ def install(source: Path, name: str, clients: list[str], everywhere: bool, packa
         # Both clients share one number, so both count even when staging one.
         jobs = [pool.submit(mythic.fetch_tocs, mythic.interface(c), [name, f".{name}.previous"], Path(temp) / c)
                 for c in CLIENTS]
+        laptop, laptop_roots = macbook_targets(name, clients, Path(temp))
         for job in jobs:
             job.result()
         roots = [Path(temp) / c for c in CLIENTS] + [root for root, _ in CLIENTS.values()]
-        roots += [Path(root) for root in config.get("bianca", {}).values()]
+        roots += [Path(root) for root in config.get("bianca", {}).values()] + laptop_roots
         version = dev_version(source / CLIENTS[clients[0]][1].format(name=name), name, roots)
     for client in clients:
         stage(source, name, packages / client, CLIENTS[client][1].format(name=name), version)
@@ -196,6 +233,7 @@ def install(source: Path, name: str, clients: list[str], everywhere: bool, packa
         print(f"Staged {name} {version} on {target.label} {target.client}", flush=True)
     for client in skipped:
         print(f"Skipped Bianca {client}: {name} isn't installed there (--everywhere adds it)")
+    problems += stage_macbook(name, version, laptop, {c: packages / c for c in clients})
     if problems:
         raise SystemExit("Not staged everywhere:\n" + "\n".join(problems))
     return version
@@ -239,7 +277,12 @@ def main() -> int:
         refresh_search_index(source)
         return 0
     roots = [args.output] if args.output else [CLIENTS[c][0] for c in ("retail", "forever")]
-    version = dev_version(source / CLIENTS[clients[0]][1].format(name=name), name, roots)
+    laptop = []
+    with tempfile.TemporaryDirectory() as temp:
+        if args.mirror:
+            laptop, laptop_roots = macbook_targets(name, clients, Path(temp))
+            roots += laptop_roots
+        version = dev_version(source / CLIENTS[clients[0]][1].format(name=name), name, roots)
     staged_to_client = False
     for client in clients:
         folder, toc = CLIENTS[client]
@@ -251,11 +294,14 @@ def main() -> int:
         stage(source, name, output, toc.format(name=name), version)
         staged_to_client |= output.resolve() == folder.resolve()
         print(f"Staged {name} {version} for {client} at {output / name}", flush=True)
+    problems = stage_macbook(name, version, laptop, {c: CLIENTS[c][0] for c in clients}) if laptop else []
     if staged_to_client:
         refresh_search_index(source)
     if args.discord:
         from discord_dev import publish
         publish(source, args.note, clients=clients)
+    if problems:
+        raise SystemExit("Not staged everywhere:\n" + "\n".join(problems))
     return 0
 
 

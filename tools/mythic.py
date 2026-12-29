@@ -76,6 +76,9 @@ def plain_name(name: str) -> str:
 class Share:
     """One SFTP login on the PC. Commands run as one batch and stop on failure."""
 
+    addons = "/AddOns"
+    start: tuple[str, ...] = ()
+
     def __init__(self, config: dict, login: str) -> None:
         self.command = ["sftp", "-q", "-b", "-", "-o", "StrictHostKeyChecking=yes",
                         "-o", f"HostKeyAlias={config['host_key_alias']}", "-o", "IdentitiesOnly=yes",
@@ -83,7 +86,7 @@ class Share:
 
     def run(self, *commands: str, timeout: int = 300) -> str:
         try:
-            result = subprocess.run(self.command, input="\n".join(commands) + "\n",
+            result = subprocess.run(self.command, input="\n".join([*self.start, *commands]) + "\n",
                                     capture_output=True, text=True, timeout=timeout)
         except subprocess.TimeoutExpired:
             raise SftpError(f"no answer from the PC after {timeout}s") from None
@@ -111,6 +114,25 @@ class Share:
                 + [f"rmdir {name}" for path, name in remote if path.is_dir()] + [f"rmdir {quote(folder)}"])
 
 
+class AliasShare(Share):
+    """A login that ~/.ssh/config describes, working inside one folder there."""
+
+    addons = "AddOns"
+
+    def __init__(self, host: str, folder: str) -> None:
+        # The keepalives give up on a laptop that goes to sleep partway.
+        self.command = ["sftp", "-q", "-b", "-", "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=5",
+                        "-o", "ServerAliveCountMax=3", host]
+        self.start = (f"cd {quote(folder)}",)
+
+
+def macbook(client: str) -> Share | None:
+    """Kevin's MacBook, for the clients it has. It may be asleep or away."""
+    config = targets().get("macbook", {})
+    folder = config.get("interface", {}).get(client)
+    return AliasShare(config["ssh_host"], folder) if folder else None
+
+
 def interface(client: str) -> Share:
     config = targets()["mythic"]
     return Share(config, config["logins"][client]["interface"])
@@ -127,14 +149,14 @@ def toc_version(folder: Path, name: str, client: str) -> str | None:
 
 
 def fetch_tocs(share: Share, folders: list[str], destination: Path) -> dict[str, Path]:
-    """Copy the TOCs of the /AddOns folders that exist, in one connection."""
-    present = share.names("/AddOns")
+    """Copy the TOCs of the AddOns folders that exist, in one connection."""
+    present = share.names(share.addons)
     found, commands = {}, []
     for folder in folders:
         if folder in present:
             found[folder] = destination / folder
             found[folder].mkdir(parents=True)
-            commands.append(f"-get /AddOns/{plain_name(folder)}/*.toc {quote(found[folder])}")
+            commands.append(f"-get {share.addons}/{plain_name(folder)}/*.toc {quote(found[folder])}")
     if commands:
         share.run(*commands)
     return found
