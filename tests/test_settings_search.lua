@@ -262,6 +262,26 @@ do
         "hidden clear action focuses the binding list")
 end
 
+-- A button in a row: labelled, quiet, and found by either wording.
+do
+    local HC = addon()
+    local UI, clicks, button, header = HC.UI, 0
+    HC.Settings:NewPage({ name = "Rows" }, function(panel, y)
+        header, y = UI.Header(panel, "Bar", y)
+        button, y = UI.ActionRow(panel, y, "Bar position", "Re-centre", function() clicks = clicks + 1 end, "Put it back.")
+        return y
+    end)
+    HC.Settings:Show("Rows")
+    assert(not HC.Settings.errors.Rows, "row fixture builds")
+    equal(button.hcRow.Title.text, "Bar position", "says what it's about")
+    equal(button.Text.text, "Re-centre", "and what it does")
+    wow.Click(button)
+    equal(clicks, 1, "and does it")
+    equal(#HC.Settings:Search("re-centre"), 1, "found by the button's text")
+    equal(HC.Settings:Focus("Rows", "Bar position"), button.hcRow, "and by its label")
+    assert(header.hcLine and header.hcLine.width > 1, "a heading has its line")
+end
+
 -- Shared custom controls used by small addons must be searchable too.
 do
     local HC = addon()

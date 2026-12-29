@@ -957,7 +957,7 @@ function Settings:Search(query, limit)
                 local visible = focusRow(row, body.content) ~= nil
                 if visible and type(label) == "string" then
                     local hay = (title .. " " .. (multi and tab or "") .. " " .. label .. " "
-                        .. plain(row.hcHint)):lower()
+                        .. plain(row.hcHint) .. " " .. (row.hcActionText or "")):lower()
                     local all = true
                     for _, term in ipairs(terms) do
                         if not hay:find(term, 1, true) then all = false; break end

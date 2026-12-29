@@ -254,8 +254,29 @@ end
 
 -- Buttons keep a quiet surface so actions are visibly clickable without
 -- turning every setting into a card.  variant: nil, "primary" or "danger".
+-- "quiet" and "quietDanger" are for buttons inside a settings row: a soft fill
+-- and a thin edge that lights up when you point at it.
+local function quietSurface(button, danger)
+    local role = danger and "danger" or "accent"
+    T.Surface(button, "raised", "edge", "flat")
+    local r, g, b = T.Unpack(role)
+    local function paint(fill, edge)
+        button:SetBackdropColor(r, g, b, fill)
+        button:SetBackdropBorderColor(r, g, b, edge)
+    end
+    local function rest() paint(0.05, 0.28) end
+    rest()
+    button:HookScript("OnEnter", function(self)
+        if self.enabled ~= false then paint(0.16, 0.75) end
+    end)
+    button:HookScript("OnLeave", rest)
+    button:HookScript("OnHide", rest)
+end
+
 function UI.Button(parent, width, height, variant)
     local button
+    local quiet = variant == "quiet" or variant == "quietDanger"
+    if variant == "quietDanger" then variant = "danger" end
     if T.IsClassic() then
         -- The red panel button every 2004 options window used.
         button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
@@ -272,20 +293,26 @@ function UI.Button(parent, width, height, variant)
         button = CreateFrame("Button", nil, parent, "BackdropTemplate")
         button:SetSize(width or 160, height or 22)
         local border = variant == "danger" and "danger" or variant == "primary" and "accent" or "edge"
-        T.Surface(button, "raised", border, "button")
-        if T.Skin() then HC.Skin.Pressable(button) end
+        if quiet then
+            quietSurface(button, variant == "danger")
+        else
+            T.Surface(button, "raised", border, "button")
+            if T.Skin() then HC.Skin.Pressable(button) end
+        end
         button.Text = UI.FontString(button, "GameFontHighlight", variant == "danger" and "danger" or "text")
         button.Text:SetAllPoints()
         button.Text:SetJustifyH("CENTER")
-        button:HookScript("OnEnter", function(self)
-            if self.enabled == false then return end
-            self:SetBackdropColor(T.Unpack("hover"))
-            if border == "edge" then T.Border(self, "menuEdge") end
-        end)
-        button:HookScript("OnLeave", function(self)
-            self:SetBackdropColor(T.Unpack("raised"))
-            T.Border(self, border)
-        end)
+        if not quiet then
+            button:HookScript("OnEnter", function(self)
+                if self.enabled == false then return end
+                self:SetBackdropColor(T.Unpack("hover"))
+                if border == "edge" then T.Border(self, "menuEdge") end
+            end)
+            button:HookScript("OnLeave", function(self)
+                self:SetBackdropColor(T.Unpack("raised"))
+                T.Border(self, border)
+            end)
+        end
     end
     button.SetText = function(self, text)
         self.Text:SetText(text or "")
@@ -545,11 +572,11 @@ end
 -- half the cell's height.  Its click area therefore reaches the cell's top and
 -- bottom and the control beside it, so a near miss presses the button instead
 -- of quietly turning the setting off.
-function UI.CellAction(row, text, width, hint)
+function UI.CellAction(row, text, width, hint, variant)
     local switch, slider = row.hcCheckbox, row.hcSlider
     local track = switch and switch.track
     local height = 22
-    local button = UI.Button(row, width or 52, height)
+    local button = UI.Button(row, width or 52, height, variant or "quiet")
     local left, right = 10, 14
     if track then
         button:SetPoint("RIGHT", track, "LEFT", -right, 0)
@@ -560,7 +587,7 @@ function UI.CellAction(row, text, width, hint)
     else
         right = UI.CELL_INSET
         button:SetPoint("RIGHT", row, "RIGHT", -right, 0)
-        if switch then switch.Text:SetPoint("RIGHT", button, "LEFT", -left, 0) end
+        if switch then switch.Text:SetPoint("RIGHT", button, "LEFT", -left, 0) else fitTitle(row, button) end
     end
     local over = switch or slider
     if over and button.SetFrameLevel and over.GetFrameLevel then
@@ -573,6 +600,18 @@ function UI.CellAction(row, text, width, hint)
     button:SetText(text)
     if hint then UI.AttachHint(button, text, hint) end
     return button
+end
+
+-- A row whose only control is a button: what it's about on the left, what it
+-- does on the button.  Use it instead of a button on its own line, which reads
+-- as a section heading.  Returns the button and the next y.
+function UI.ActionRow(panel, y, title, text, onClick, hint, width, variant)
+    local row = UI.Row(panel, y, nil, title, hint)
+    local button = UI.CellAction(row, text, width or 90, hint, variant)
+    if hint then button.hcHintTitle = title end
+    button:SetScript("OnClick", onClick)
+    button.hcRow, row.hcAction, row.hcActionText = row, button, text -- the text is searchable
+    return button, row.hcNextY
 end
 
 function UI.Slider(panel, label, hint, y, minV, maxV, step, get, set, fmt, width, inputScale)
@@ -1174,10 +1213,12 @@ end
 -- `icon` (optional) is a texture path or file ID drawn before the text, such
 -- as the spell a section is about.  A function is called on every refresh,
 -- for icons that depend on what the player knows.
+-- A section heading, with a line fading out to its right so sections are easy
+-- to find while scrolling.
 function UI.Header(panel, text, y, icon)
     y = UI.Flush(panel, y)
     if y < -16 then y = y - 16 end
-    local fs = T.Font(UI.FontString(panel, "GameFontHighlight", "accent"), 15)
+    local fs = T.Font(UI.FontString(panel, "GameFontHighlight", "accent"), 17)
     fs:SetText(tostring(text or ""))
     if icon then
         local tex = panel:CreateTexture(nil, "ARTWORK")
@@ -1200,6 +1241,21 @@ function UI.Header(panel, text, y, icon)
         render()
     else
         fs:SetPoint("TOPLEFT", UI.PAD + 2, y)
+    end
+    if not T.IsClassic() then
+        local line = panel:CreateTexture(nil, "ARTWORK")
+        line:SetHeight(1)
+        line:SetPoint("LEFT", fs, "RIGHT", 12, 0)
+        local r, g, b = T.Unpack("accent")
+        line:SetColorTexture(1, 1, 1, 1)
+        line:SetGradient("HORIZONTAL", CreateColor(r, g, b, 0.45), CreateColor(r, g, b, 0))
+        local function fit()
+            local used = (fs:GetStringWidth() or 0) + (fs.hcIcon and fs.hcIcon:IsShown() and 24 or 0) + 14
+            line:SetWidth(math.max(1, UI.CONTENT_WIDTH - used))
+        end
+        onRefresh(panel, fit)
+        fit()
+        fs.hcLine = line
     end
     UI.RestartStripes(panel)
     return fs, y - 26

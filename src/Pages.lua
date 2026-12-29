@@ -196,13 +196,12 @@ troubleshooting.build = function(panel, y)
         end
         status:SetText(table.concat(lines, "\n"))
     end)
-    local copy = UI.Button(panel, 140, 22)
-    copy:SetPoint("TOPLEFT", UI.PAD, y)
-    copy:SetText("Copy report")
-    UI.RegisterRow(panel, copy, "Copy report")
-    UI.AttachHint(copy, "Copy report", "Open a report you can paste into a bug report.")
+    local hint = "Open a report you can paste into a bug report."
+    local report = UI.Row(panel, y, nil, "Diagnostics", hint)
+    local copy = UI.CellAction(report, "Copy report", 120, hint)
     copy:SetScript("OnClick", function() HC.Commands:Dispatch("debug") end)
-    y = y - 38
+    UI.RegisterRow(panel, copy, "Copy report")
+    y = UI.Flush(panel, report.hcNextY) - 8
     -- Flights addons: whether LibTaxiData is there, and where to get it.
     local flights = HC.Flights
     if HC.spec.flights and flights and flights.Estimates() then

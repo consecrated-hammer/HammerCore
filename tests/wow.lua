@@ -147,6 +147,7 @@ function wow.Install(metadata)
     wow.sentMessages = {}
     wow.frames = {}
     wow.regions = {}
+    CreateColor = CreateColor or function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
     CreateFrame = wow.CreateFrame
     UIParent = wow.CreateFrame("Frame", "UIParent")
     Minimap = wow.CreateFrame("Frame", "Minimap")
