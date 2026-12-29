@@ -924,8 +924,11 @@ end
 
 -- A searchable list for large catalogues such as the client's emotes.
 -- It is as tall as its entries, up to PICKER_ROWS, and scrolls beyond that.
--- spec = { items = function() -> { { value, label } }, get, set, width }
-local PICKER_ROWS, PICKER_ROW_H = 12, 22
+-- Only the rows near the ones on screen exist, so a list can hold thousands.
+-- spec = { items = function() -> { { value, label } }, get, set, width,
+--          label = function(value) }, where label saves building every item to
+-- name the chosen one.
+local PICKER_ROWS, PICKER_ROW_H, PICKER_POOL = 12, 22, 40
 function UI.SearchPicker(panel, label, hint, y, spec, width, offset)
     local row = UI.Row(panel, y, UI.CELL_H, label, hint, width)
     local pickerWidth = math.min(spec.width or 220, math.floor(row.hcWidth * 0.6))
@@ -933,13 +936,16 @@ function UI.SearchPicker(panel, label, hint, y, spec, width, offset)
     button:SetPoint("RIGHT", -UI.CELL_INSET, 0)
     fitTitle(row, button)
     local function labelFor(value)
+        if spec.label then return spec.label(value) end
         for _, item in ipairs(spec.items()) do
             if item.value == value then return item.label end
         end
         return tostring(value or "—")
     end
     local function render() button:SetText(labelFor(spec.get())) end
-    local list, dismiss, rows
+    local list, dismiss, rows, first
+    local found = {}
+    local place
     local function ensure()
         if list then return end
         dismiss = CreateFrame("Button", nil, UIParent)
@@ -968,16 +974,22 @@ function UI.SearchPicker(panel, label, hint, y, spec, width, offset)
         scroll:SetScrollChild(content)
         rows = {}
         list.search, list.scroll, list.content = search, scroll, content
+        scroll:HookScript("OnVerticalScroll", function() place() end)
         list:SetScript("OnHide", function() dismiss:Hide() end)
         dismiss:SetScript("OnClick", function() list:Hide() end)
         list:Hide()
     end
-    local function populate()
-        local query = (list.search:GetText() or ""):lower()
-        local count = 0
-        for index, item in ipairs(spec.items()) do
-            local entry = rows[index]
-            if not entry then
+    -- Puts the rows around what's on screen. `again` when the list has changed.
+    function place(again)
+        local offset = tonumber(list.scroll:GetVerticalScroll()) or 0
+        local top = math.floor(offset / PICKER_ROW_H) - math.floor((PICKER_POOL - PICKER_ROWS) / 2)
+        top = math.max(0, math.min(#found - PICKER_POOL, top))
+        if top == first and not again then return end
+        first = top
+        local chosen = spec.get()
+        for index = 1, math.max(#rows, math.min(#found, PICKER_POOL)) do
+            local entry, item = rows[index], found[top + index]
+            if item and not entry then
                 entry = CreateFrame("Button", nil, list.content, "BackdropTemplate")
                 entry:SetHeight(PICKER_ROW_H)
                 T.Surface(entry, "menu")
@@ -985,26 +997,32 @@ function UI.SearchPicker(panel, label, hint, y, spec, width, offset)
                 entry.label:SetPoint("LEFT", 8, 0)
                 entry:HookScript("OnEnter", function(self) self:SetBackdropColor(T.Unpack("menuActive")) end)
                 entry:HookScript("OnLeave", function(self) self:SetBackdropColor(T.Unpack("menu")) end)
-                rows[index] = entry
-            end
-            if query == "" or item.label:lower():find(query, 1, true) then
-                entry:SetPoint("TOPLEFT", 0, -count * PICKER_ROW_H)
-                entry:SetPoint("TOPRIGHT", 0, -count * PICKER_ROW_H)
-                entry.label:SetText(item.label)
-                T.Text(entry.label, spec.get() == item.value and "selected" or "text")
-                entry:SetScript("OnClick", function()
-                    spec.set(item.value)
+                entry:SetScript("OnClick", function(self)
+                    spec.set(self.item.value)
                     render()
                     refreshAll(panel)
                     list:Hide()
                 end)
-                entry:Show()
-                count = count + 1
-            else
-                entry:Hide()
+                rows[index] = entry
             end
+            if item then
+                local y = -(top + index - 1) * PICKER_ROW_H
+                entry.item = item
+                entry:SetPoint("TOPLEFT", 0, y)
+                entry:SetPoint("TOPRIGHT", 0, y)
+                entry.label:SetText(item.label)
+                T.Text(entry.label, chosen == item.value and "selected" or "text")
+            end
+            if entry then entry:SetShown(item ~= nil) end
         end
-        for index = #spec.items() + 1, #rows do rows[index]:Hide() end
+    end
+    local function populate()
+        local query = (list.search:GetText() or ""):lower()
+        found = {}
+        for _, item in ipairs(spec.items()) do
+            if query == "" or item.label:lower():find(query, 1, true) then found[#found + 1] = item end
+        end
+        local count = #found
         local scrolls = count > PICKER_ROWS
         local gutter = scrolls and 28 or 6
         list:SetHeight(46 + math.max(1, math.min(count, PICKER_ROWS)) * PICKER_ROW_H)
@@ -1013,6 +1031,7 @@ function UI.SearchPicker(panel, label, hint, y, spec, width, offset)
         local bar = rawget(list.scroll, "ScrollBar")
         if bar then bar:SetShown(scrolls) end
         list.scroll:SetVerticalScroll(0)
+        place(true)
     end
     button:SetScript("OnClick", function(self)
         ensure()

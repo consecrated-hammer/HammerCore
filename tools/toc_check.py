@@ -5,7 +5,8 @@ Usage: toc_check.py <addon-dir>
 
 A Lua file counts as loaded when a TOC lists it directly or lists an XML
 file whose <Script file="..."/> includes it (how Libs/HammerCore loads).
-Files under tests/, tools/ and dot-directories are not runtime code.
+Files under tests/, tools/ and dot-directories are not runtime code. A file
+ending _Retail.lua or _Forever.lua may be left out of the other client's TOC.
 """
 
 from __future__ import annotations
@@ -74,7 +75,9 @@ def main() -> int:
         return 1
     for toc in tocs:
         loaded = toc_loaded(addon, toc)
-        missing, extra = sorted(on_disk - loaded), sorted(loaded - on_disk)
+        other = "_Retail.lua" if toc.stem.endswith("_Camelot") else "_Forever.lua"
+        missing = sorted(name for name in on_disk - loaded if not name.endswith(other))
+        extra = sorted(loaded - on_disk)
         for name in missing:
             print(f"{toc.name}: does not load {name}")
         for name in extra:
