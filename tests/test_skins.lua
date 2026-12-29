@@ -230,6 +230,54 @@ do
     equal(HC.Skin.Key(), "moonwell", "the window comes up in it")
 end
 
+-- The painted themes move a little while the window is open, unless that's off.
+do
+    local moved = 0
+    wow.methods.SetVertexOffset = function(_, corner, x, y)
+        assert(corner >= 1 and corner <= 4 and math.abs(x) < 4 and math.abs(y) < 4, "a bend stays small")
+        if x ~= 0 or y ~= 0 then moved = moved + 1 end
+    end
+    for _, key in ipairs(addon({}, OFFER).Skin.ORDER) do
+        local HC = addon({ hammerCore = { skin = key } }, OFFER)
+        open(HC)
+        local life = HC.Skin.Life.all[1]
+        equal(life ~= nil, key ~= "plain", key .. " moves unless it's plain")
+        if life then
+            local tick, least, most = life.driver.scripts.OnUpdate, 1, 0
+            for _ = 1, 400 do
+                tick(life.driver, 0.04)
+                for _, glow in ipairs(life.glows) do
+                    least, most = math.min(least, glow.texture.alpha), math.max(most, glow.texture.alpha)
+                end
+                for _, mote in ipairs(life.motes) do
+                    assert(mote.alpha >= -0.001 and mote.alpha <= 1, key .. " sparks fade in and out")
+                end
+            end
+            assert(least >= 0 and most <= 1 and most - least > 0.2, key .. " lights rise and fall")
+            local before = life.time
+            tick(life.driver, 30)
+            assert(life.time - before < 0.2, "a long hitch doesn't jump")
+        end
+    end
+    assert(moved > 0, "flames and leaves bend")
+
+    local saved = { hammerCore = { skin = "castle", themeEffects = false } }
+    local HC = addon(saved, OFFER)
+    open(HC)
+    local castle = HC.Skin.Life.all[1]
+    equal(castle.driver:IsShown(), false, "off stays off")
+    equal(castle.textures[1]:IsShown(), false, "and leaves the still art")
+    HC.Skin.Choose("crypt")
+    HC.Skin.Life.SetOn(true)
+    equal(castle.driver:IsShown(), true, "turning it on reaches every theme built so far")
+    equal(HC.Skin.Life.all[2].textures[1]:IsShown(), true, "straight away")
+    equal(saved.hammerCore.themeEffects, true, "and is saved")
+    HC.Skin.Life.SetOn(false)
+    equal(HC.Skin.Life.all[2].driver:IsShown(), false, "and off again")
+    wow.methods.SetVertexOffset = nil
+    equal(#addon({}, OFFER).Skin.Life.all, 0, "nothing runs before the window is opened")
+end
+
 -- Painted controls follow their state; floating buttons are never painted.
 do
     local HC = addon({}, OFFER)

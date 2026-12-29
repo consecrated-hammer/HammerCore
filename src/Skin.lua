@@ -25,6 +25,7 @@ Skin.GROW, Skin.EDGE = 16, 16
 -- How far in the window controls sit, clear of every theme's corner art.
 Skin.INSET = 66
 local BODY = Skin.HEIGHT - Skin.HEADER
+Skin.BODY = BODY
 local BOARD_W, BOARD_H = 166, 400
 local SHEET = 512
 
@@ -131,6 +132,8 @@ local function place(texture, frame, x, y, w, h, u0, u1, v0, v1)
     texture:Show()
     return texture
 end
+
+Skin.Piece, Skin.Place = piece, place
 
 -- Fills an area with the theme's plain board, flipping every other tile.
 local function board(frame, pool, layer, level, x, y, w, h)
@@ -417,6 +420,8 @@ function Skin.Window(frames, width, height)
     Skin.tabLight = light(frames.header, "TabGlow.tga", 150, 62)
     Skin.menuLight = light(frames.rail, "MenuGlow.tga", 200, 68)
     Skin.front, Skin.back = front, back
+    Skin.Life.Build({ window = frames.window, Header = frames.header, Rail = frames.rail, Edge = front }, art,
+        width, tall)
 end
 
 -- Moves the light to the selected tab or menu entry.

@@ -34,6 +34,8 @@ local DEFAULTS = {
     -- The search box in the settings header.
     settingsSearch = true,
     previewSnap = true,
+    -- Flickering flames and the like in the painted themes.
+    themeEffects = true,
 }
 
 function HC.GetMetadata(key)

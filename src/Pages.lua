@@ -64,6 +64,11 @@ Pages.visibility.build = function(panel, y)
     end
     if HC.Welcome and HC.Welcome.Enabled() then y = HC.Welcome:AddSettings(panel, y) end
     _, y = UI.Header(panel, "Settings window", y)
+    if HC.Skin and HC.Skin.Offered() then
+        _, y = UI.Check(panel, "Theme effects",
+            "Flickering candles, glowing embers and other small movements in the painted themes.", y,
+            HC.Skin.Life.On, HC.Skin.Life.SetOn)
+    end
     if HC.spec.previewDock then
         _, y = UI.Check(panel, "Snap preview to settings",
             "Drag the preview near a settings edge to attach it. Drag away to detach. Attached previews follow this window.", y,

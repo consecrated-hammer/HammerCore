@@ -50,6 +50,40 @@ LEAN = {"moonwell": (13, -8, 70), "crypt": (6, -5, 300), "tusk": (8, -5, 90)}
 TUCK = 14   # units a post carries on up behind the header frame
 
 
+# What moves in each theme (src/SkinLife.lua), in units of the piece it's painted on.
+# glows: piece, kind, middle x and y, width and height, strength.
+# bends: piece, kind, left, top, right, bottom, the point that moves, how far it moves.
+#        A flame's point goes just above its tip; any lower and the tip folds over.
+#        Everything on the outline stays put, so there's no join to see.
+# motes: x, y and width they start from, how far they rise, seconds, how many, size, strength, colour.
+LIFE = {
+    "ivy": dict(glows=[("Header", "breath", 48, 12, 92, 56, .5), ("Rail", "breath", 37, 562, 60, 64, .6),
+                       ("Edge", "breath", 45, 576, 26, 52, .6)],
+                bends=[("Header", "leaf", 42, 24, 72, 49, 57, 40, 1.6, .6), ("Rail", "leaf", 26, 528, 56, 553, 48, 546, 1.4, .6)],
+                motes=(24, 566, 40, 70, 9, 5, 5, .7, (120, 235, 220))),
+    "stable": dict(glows=[("Rail", "flame", 178, 543, 62, 66, .42)],
+                   bends=[("Header", "leaf", 60, 3, 100, 42, 77, 33, 1.5, .6)],
+                   motes=(140, 560, 62, 80, 11, 5, 3.5, .5, (255, 205, 120))),
+    "forge": dict(glows=[("Rail", "coal", 55, 566, 56, 48, .8), ("Rail", "coal", 153, 562, 50, 46, .8),
+                         ("Rail", "coal", 131, 586, 64, 28, .8), ("Edge", "coal", 44, 574, 28, 34, .7),
+                         ("Header", "coal", 82, 104, 74, 44, .9)],
+                  bends=[("Header", "leaf", 59, 2, 104, 42, 78, 33, 1.5, .6)],
+                  motes=(44, 582, 118, 85, 4.5, 7, 3.5, 1, (255, 140, 50))),
+    "castle": dict(glows=[("Header", "flame", 42.5, 14, 76, 60, .42), ("Rail", "flame", 180, 564, 44, 52, .75),
+                          ("Edge", "flame", 38.5, 574, 30, 40, .6)],
+                   bends=[("Header", "flame", 34, 0, 52, 20.5, 42.5, 3, 2.2, 1.2), ("Rail", "flame", 175, 553, 185, 567.5, 180, 558, 1.1, .9),
+                          ("Edge", "flame", 34, 565, 43, 575.5, 38.5, 569, 1, .8)]),
+    "crypt": dict(glows=[("Header", "breath", 63, 18, 86, 44, .6), ("Rail", "flame", 187, 559, 40, 44, .9),
+                         ("Rail", "flame", 172.5, 574, 36, 38, .9), ("Edge", "flame", 36.5, 580, 26, 34, .4)],
+                  bends=[("Rail", "flame", 181, 548, 193, 564.5, 186.7, 552.5, 1.3, 1), ("Rail", "flame", 166.5, 563, 178.5, 578, 172.5, 567.5, 1.2, .9)]),
+    "tusk": dict(glows=[("Rail", "coal", 105, 577, 72, 44, 1), ("Header", "breath", 46, 20, 92, 60, .4)],
+                 motes=(90, 578, 32, 75, 5, 5, 3.5, .9, (255, 130, 50))),
+    "moonwell": dict(glows=[("Rail", "breath", 111, 579, 84, 32, .9), ("Header", "breath", 60, 33, 58, 52, .4)],
+                     bends=[("Rail", "water", 78, 570, 146, 590, 111, 579, 2.6, .7)],
+                     motes=(30, 575, 150, 70, 10, 6, 4.5, .7, (170, 220, 235))),
+}
+
+
 # ---------------------------------------------------------------- image helpers
 
 def load(name): return np.asarray(Image.open(MASTERS / f"{name}.webp").convert("RGB")).astype(float)
@@ -340,6 +374,8 @@ def build(skin):
         matte[:, x:x + step] = frame_matte(low[:, a:b], limit, 0, above)[:, x - a:x - a + step]
     blp(out / "HeaderFrame.blp", pad(np.dstack([low, matte * 255]), 2048, 128), True)
 
+    glows(skin, out, {"Header": (np.dstack([head, np.full(head.shape[:2], 255.)]), WIDTH),
+                      "Rail": (np.dstack([units, np.full(units.shape[:2], 255.)]), RAIL), "Edge": (edge, 60)})
     parts = sprites(skin)
     sheet, rects, y = np.zeros((512, 512, 4)), {}, 0
     for name, tall in (("card", 128), ("cardsel", 128), ("button", 64), ("field", 64), ("x", 64), ("knob", 64)):
@@ -380,6 +416,34 @@ def build(skin):
                                    edge=rim, lit=np.median(lit, 0)))
 
 
+def glows(skin, out, pieces):
+    """Each light's own patch of art, faded out to black, to be added back on top as it flares."""
+    wanted = LIFE[skin]["glows"]
+    sheet = np.zeros((256, 256 if len(wanted) <= 4 else 512, 3))
+    yy, xx = (np.mgrid[:128, :128] + .5) / 64 - 1
+    r = np.hypot(xx, yy)
+    fall = np.clip(1 - r * r, 0, 1) ** 1.5
+    for index, (name, kind, cx, cy, w, h, _) in enumerate(wanted):
+        art, wide = pieces[name]
+        high = HEADER if name == "Header" else BODY
+        ky, kx = art.shape[0] / high, art.shape[1] / wide
+        y = np.floor((cy + yy * h / 2) * ky).astype(int)
+        x = np.floor((cx + xx * w / 2) * kx).astype(int)
+        inside = (y >= 0) & (y < art.shape[0]) & (x >= 0) & (x < art.shape[1])
+        patch = art[np.clip(y, 0, art.shape[0] - 1), np.clip(x, 0, art.shape[1] - 1)]
+        colour = patch[..., :3] * (patch[..., 3:] / 255) * inside[..., None]
+        if kind == "flame":   # the flame itself moves, so its light keeps no outline
+            colour = np.stack([blur(colour[..., i] / 255, 5) for i in range(3)], 2) * 255 * inside[..., None]
+        level = grey(colour)
+        bright = np.clip(level / max(1, np.percentile(level[r < .8], 97)), 0, 1)
+        hue = np.average(colour.reshape(-1, 3), axis=0, weights=(bright * fall).ravel() ** 3)
+        halo = hue / max(1, hue.max()) * 120 * np.exp(-(r / .45) ** 2)[..., None] * inside[..., None]
+        lit = (colour * (.35 + .65 * bright[..., None]) + halo * (.6 if kind == "flame" else .25)) * fall[..., None]
+        row, column = divmod(index, sheet.shape[1] // 128)
+        sheet[row * 128:row * 128 + 128, column * 128:column * 128 + 128] = np.where(lit < 3, 0, lit)
+    blp(out / "Glow.blp", sheet, False)
+
+
 def lights():
     """The shared lights behind the selected tab and menu entry, added in the theme's colour."""
     yy, xx = np.mgrid[:64, :128]
@@ -389,7 +453,10 @@ def lights():
     yy, xx = np.mgrid[:64, :256]
     r, y = np.clip((xx + .5) * 200 / 256 - 9, 0, None), (yy + .5) * 68 / 64 - 34
     menu = (.42 * np.exp(-r / 24) + .58 * np.exp(-(r / 118) ** 2.4)) * np.exp(-np.abs(y / (12.5 + r * .012)) ** 2.6)
-    for name, g in (("TabGlow", tab), ("MenuGlow", menu)):
+    yy, xx = (np.mgrid[:32, :32] + .5) / 16 - 1
+    r = np.hypot(xx, yy)
+    mote = np.clip(np.exp(-(r / .22) ** 2) + .35 * np.exp(-(r / .5) ** 2), 0, 1) * np.clip((1 - r) / .3, 0, 1)
+    for name, g in (("TabGlow", tab), ("MenuGlow", menu), ("Mote", mote)):
         picture(np.repeat(g[..., None] * 255, 3, 2)).convert("RGBA").save(OUTPUT / f"{name}.tga", compression=None)
 
 
@@ -410,7 +477,13 @@ def lua(results):
         lines += [f"            {k} = {colour(v)}," for k, v in r["colours"].items()]
         lines += ["        },", "        parts = {"]
         lines += [f"            {k} = {{ {', '.join(map(str, v))} }}," for k, v in r["rects"].items()]
-        lines += ["        },", "    },"]
+        lines += ["        },"]
+        life, listed = LIFE[skin], lambda values: ", ".join(f'"{v}"' if isinstance(v, str) else f"{v:g}" for v in values)
+        for field in ("glows", "bends"):
+            lines += [f"        {field} = {{", *(f"            {{ {listed(v)} }}," for v in life.get(field, ())), "        },"]
+        if "motes" in life:
+            lines += [f"        motes = {{ {listed(life['motes'][:-1])}, {colour(life['motes'][-1])} }},"]
+        lines += ["    },"]
     return "\n".join(lines + ["}", ""])
 
 

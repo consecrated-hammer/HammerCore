@@ -407,6 +407,9 @@ don't opt in look the same as before and don't ship the art, which adds about
   picked and kept for next time (`src/SkinSwap.lua`). Page builds therefore run
   once per theme. A page that keeps handles on what it built in locals sets
   `panel.hcRestore` to pick them up again when its window returns.
+- `src/SkinLife.lua` adds the movement: glows, flames and leaves that bend, and
+  drifting sparks. `LIFE` in `tools/build_skins.py` says what moves and where.
+  It runs only while the window is open, and **Theme effects** turns it off.
 - The masters are in `art/skins`, made with OpenAI's image generator. Run
   `tools/build_skins.py` after changing one (it needs Pillow and NumPy). It
   writes `skins/` and `src/SkinArt.lua`, and fails if words would drop below
