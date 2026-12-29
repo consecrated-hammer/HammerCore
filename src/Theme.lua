@@ -177,6 +177,23 @@ function Theme.Fill(texture, role)
     return texture
 end
 
+-- The title strip across the top of an addon's own window.
+function Theme.Header(bar)
+    if Theme.Skin() then return HC.Skin.Header(bar) end
+    local fill = Theme.Fill(bar:CreateTexture(nil, "BACKGROUND"), "header")
+    fill:SetAllPoints()
+    return fill
+end
+
+-- Sets how solid a painted window is.  Returns false when the window is plain,
+-- and the addon fades its own fill.
+function Theme.Opacity(frame, alpha)
+    local look = frame.hcSkin
+    if not (look and look.board) then return false end
+    HC.Skin.Opacity(frame, alpha)
+    return true
+end
+
 function Theme.Text(fontString, role)
     fontString:SetTextColor(Theme.Unpack(role or "text"))
     return fontString

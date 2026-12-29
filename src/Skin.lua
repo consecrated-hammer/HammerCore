@@ -3,7 +3,7 @@ local HC = ns.HammerCore
 local T = HC.Theme
 
 -- Painted window themes.  An addon opts in with
---     skins = { default = "stable" }
+--     skins = { default = "ivy" }
 -- in its spec, and tools/sync.py then vendors the art into
 -- Libs/HammerCore/Skins.  An addon that doesn't opt in never reaches any of
 -- this: Theme.Skin() is nil and every control draws as it always has.
@@ -18,6 +18,15 @@ HC.Skin = Skin
 
 Skin.PLAIN = "plain"
 Skin.ORDER = { "plain", "ivy", "moonwell", "stable", "forge", "crypt", "tusk", "castle" }
+-- On Forever the theme follows the player's race until they pick one.  Retail
+-- has more races than there are themes, so it starts on the addon's default,
+-- and so does any race that isn't here.
+Skin.MATCH = "race"
+Skin.RACES = {
+    Human = "castle", Dwarf = "forge", Gnome = "forge", NightElf = "moonwell",
+    Orc = "tusk", Troll = "tusk", Tauren = "stable", Scourge = "crypt",
+    Skyborne = "moonwell",
+}
 -- The window the art was laid out for, and how much bigger a painted window
 -- is than a plain one, so the pages inside keep the same space.
 Skin.WIDTH, Skin.HEIGHT, Skin.HEADER, Skin.RAIL = 1016, 736, 128, 214
@@ -36,17 +45,49 @@ function Skin.Offered()
 end
 
 function Skin.Label(key)
+    if key == Skin.MATCH then return "Match race" end
     if key == Skin.PLAIN then return "Plain" end
     return HC.SkinArt[key] and HC.SkinArt[key].name or key
 end
 
--- The saved choice, or the addon's default.
+local function exists(key)
+    return key == Skin.PLAIN or HC.SkinArt[key] ~= nil
+end
+
+function Skin.MatchesRace()
+    return WOW_PROJECT_ID ~= nil and WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE
+end
+
+-- What the Theme dropdown lists.
+function Skin.Choices()
+    if not Skin.MatchesRace() then return Skin.ORDER end
+    return { Skin.MATCH, unpack(Skin.ORDER) }
+end
+
+local function default()
+    local key = HC.spec.skins.default
+    return key and exists(key) and key or Skin.PLAIN
+end
+
+-- What the player picked there.  Until they do: "race" on Forever, and the
+-- default on Retail.
+function Skin.Picked()
+    local state = HC.State and HC.State()
+    local key = state and state.skin
+    if key and exists(key) then return key end
+    return Skin.MatchesRace() and Skin.MATCH or default()
+end
+
+local function forRace()
+    local _, race = UnitRace("player")
+    return Skin.RACES[race] or default()
+end
+
+-- The theme that comes to.
 function Skin.Chosen()
     if not Skin.Offered() then return Skin.PLAIN end
-    local state = HC.State and HC.State()
-    local key = state and state.skin or HC.spec.skins.default
-    if key ~= Skin.PLAIN and not HC.SkinArt[key] then key = HC.spec.skins.default end
-    return HC.SkinArt[key] and key or Skin.PLAIN
+    local key = Skin.Picked()
+    return key == Skin.MATCH and forRace() or key
 end
 
 -- The window latches its theme as it's built, because everything on it is
@@ -64,8 +105,8 @@ function Skin.Choose(key)
     local before = state.skin
     -- Latched first, so the open window's theme holds until the swap.
     Skin.latched = from
-    state.skin = key
-    local ok, err = Skin.Swap.To(key)
+    state.skin = key ~= Skin.MATCH and key or nil
+    local ok, err = Skin.Swap.To(Skin.Chosen())
     if not ok then
         state.skin = before
         HC.Print(Skin.Label(key) .. " could not be built: " .. tostring(err))
@@ -218,6 +259,9 @@ local function refresh(frame)
             math.max(1, (frame:GetHeight() or 0) - 6))
     end
     layout(frame, look.base, look.board ~= nil)
+    if look.board and look.alpha then
+        for _, tile in ipairs(look.board) do tile:SetAlpha(look.alpha) end
+    end
     if look.lit then layout(frame, look.lit) end
 end
 
@@ -286,6 +330,47 @@ function Skin.Surface(frame, background, border, part)
     refresh(frame)
     paint(frame)
     return frame
+end
+
+-- How solid a painted window's board is; its frame, words and controls never
+-- fade.
+function Skin.Opacity(frame, alpha)
+    frame.hcSkin.alpha = alpha
+    refresh(frame)
+end
+
+-- The title strip of an addon's own window: the board in shade, with the
+-- theme's thin frame along the bottom.
+local STRIP = 12
+function Skin.Header(bar)
+    local shade = bar:CreateTexture(nil, "BACKGROUND", nil, -4)
+    shade:SetColorTexture(0, 0, 0, 0.3)
+    shade:SetPoint("TOPLEFT", 3, -3)
+    shade:SetPoint("BOTTOMRIGHT", -3, 0)
+    local length, pool = T.Skin().bar * STRIP / 16, {}
+    bar.hcSkin = { key = Skin.Key() }
+    local function lay()
+        local width, count = (bar:GetWidth() or 0) - 6, 0
+        local x = 0
+        while x < width do
+            count = count + 1
+            local w = math.min(length, width - x)
+            local u, flip = w / length, count % 2 == 0
+            local strip = pool[count] or piece(bar, "BORDER", 0, "Bar.blp")
+            pool[count] = strip
+            strip:ClearAllPoints()
+            strip:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 3 + x, -STRIP / 2)
+            strip:SetSize(w, STRIP)
+            strip:SetTexCoord(flip and 1 or 0, flip and 1 - u or u, 0, 1)
+            strip:Show()
+            x = x + w
+        end
+        for index = count + 1, #pool do pool[index]:Hide() end
+    end
+    bar:HookScript("OnSizeChanged", lay)
+    bar:HookScript("OnShow", lay)
+    lay()
+    return shade
 end
 
 -- A button that sinks while it's held.

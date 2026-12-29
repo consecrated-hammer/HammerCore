@@ -41,6 +41,23 @@ local function popupSlots()
     }
 end
 
+-- ── The addon's own windows ────────────────────────────────────────────────
+-- An addon registers each window it draws with the theme:
+--     HC.Skin.Own({ owner = Preview, fields = { "window", "dock" }, fresh = { "icons" },
+--         shown = function() return Preview:IsShown() end,
+--         hide = function() ... end, show = function() ... end,
+--         busy = function() return InCombatLockdown() end })
+-- `fields` are the handles its Create fills in and checks; clearing them makes
+-- the next `show` build the new theme's window.  While `busy` says so, an open
+-- window keeps its look; call `HC.Skin.CatchUp(owner)` at the top of Create so
+-- it changes the next time it opens.
+local owned = {}
+
+function HC.Skin.Own(slot)
+    owned[#owned + 1] = slot
+    return slot
+end
+
 -- Puts away what `owner` holds and brings back what it had under `key`.
 local function exchange(slot, from, key)
     local owner = slot.owner
@@ -57,8 +74,10 @@ local function exchange(slot, from, key)
     for _, field in ipairs(slot.fields) do owner[field] = back[field] end
     for _, field in ipairs(slot.fresh or {}) do owner[field] = back[field] or {} end
     -- Escape finds windows by name, and every theme's share one.
-    local frame = back.window or back.frame
-    if frame then HC.NameFrame(frame) end
+    for _, field in ipairs(slot.fields) do
+        local frame = back[field]
+        if type(frame) == "table" and frame.IsShown and frame.GetName then HC.NameFrame(frame) end
+    end
 end
 
 local function shown(owner)
@@ -82,6 +101,37 @@ end
 
 local function exchangeWindow(from, key)
     for _, slot in ipairs(windowSlots()) do exchange(slot, from, key) end
+end
+
+local function exchangeOwned(slot, from, key)
+    local kept = Swap.kept[slot.owner] or {}
+    Swap.kept[slot.owner] = kept
+    kept.current = kept.current or from
+    if kept.current == key or (slot.busy and slot.busy()) then return end
+    if slot.shown and slot.shown() and slot.hide then slot.hide() end
+    exchange(slot, from, key)
+end
+
+-- The windows to put back up after a swap: those that are open now, and
+-- aren't keeping their look.
+local function openOwned()
+    local open = {}
+    for _, slot in ipairs(owned) do
+        if slot.show and slot.shown and slot.shown() and not (slot.busy and slot.busy()) then
+            open[#open + 1] = slot.show
+        end
+    end
+    return open
+end
+
+-- Brings one of the addon's windows up to the theme in use, before it's shown.
+function HC.Skin.CatchUp(owner)
+    if not HC.Skin.Offered() then return end
+    for _, slot in ipairs(owned) do
+        if slot.owner == owner and Swap.kept[owner] then
+            exchangeOwned(slot, HC.Skin.Key(), HC.Skin.Key())
+        end
+    end
 end
 
 local function closePopups()
@@ -120,7 +170,7 @@ local function catchUp(settings)
     settings:RefreshFooter()
     settings:RefreshSearch()
     settings.reloadButton:SetShown(settings.reloadReason ~= nil)
-    if settings.themeSelect then settings.themeSelect:SetText(HC.Skin.Label(HC.Skin.Chosen())) end
+    if settings.themeSelect then settings.themeSelect:SetText(HC.Skin.Label(HC.Skin.Picked())) end
     for _, page in pairs(settings.pages) do restore(page) end
     -- Search reads pages that aren't showing, so they all need it.
     for _, page in pairs(settings.pages) do
@@ -141,6 +191,9 @@ function Swap.To(key)
     local scroll = scrollOf(oldPages[selected])
     local offset = scroll and scroll:GetVerticalScroll() or 0
 
+    -- Closing settings can close an addon's window too, so look first.
+    local reopen = openOwned()
+
     closePopups()
     if news then HC.WhatsNew:Hide() end
     -- Hidden while it's still the current window, so its own tidying up runs
@@ -149,7 +202,13 @@ function Swap.To(key)
 
     exchangePopups(from, key)
     Skin.latched = key
-    if not old then return true end
+    -- An addon's windows are swapped before settings is rebuilt and shown
+    -- again after, so they can dock to the new one.
+    for _, slot in ipairs(owned) do exchangeOwned(slot, from, key) end
+    if not old then
+        for _, show in ipairs(reopen) do show() end
+        return true
+    end
     exchangeWindow(from, key)
 
     local ok, err = pcall(function()
@@ -164,6 +223,7 @@ function Swap.To(key)
         if half and half ~= old then half:Hide() end
         exchangeWindow(key, from)
         exchangePopups(key, from)
+        for _, slot in ipairs(owned) do exchangeOwned(slot, key, from) end
         -- Half a window is no use later either.
         for _, slot in ipairs(windowSlots()) do
             if slot.owner then Swap.kept[slot.owner][key] = nil end
@@ -187,6 +247,7 @@ function Swap.To(key)
             end
         end
     end
+    for _, show in ipairs(reopen) do show() end
     if news then HC.WhatsNew:ShowSections(news) end
     return ok, err
 end

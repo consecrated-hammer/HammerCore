@@ -1201,12 +1201,13 @@ function Settings:CreateThemeSelect(footer, x, y)
     local button = UI.SelectButton(footer, 146, 28)
     button:SetPoint("LEFT", label, "RIGHT", 10, 0)
     button.hcMenuUp = true
-    local function refresh() button:SetText(Skin.Label(Skin.Chosen())) end
+    local function refresh() button:SetText(Skin.Label(Skin.Picked())) end
     UI.SelectMenu(button, function()
         local labels = {}
-        for index, key in ipairs(Skin.ORDER) do labels[index] = Skin.Label(key) end
-        return Skin.ORDER, labels
-    end, Skin.Chosen, function(key)
+        local keys = Skin.Choices()
+        for index, key in ipairs(keys) do labels[index] = Skin.Label(key) end
+        return keys, labels
+    end, Skin.Picked, function(key)
         Skin.Choose(key)
         refresh()
     end)

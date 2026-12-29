@@ -394,10 +394,12 @@ Classic. Everything else follows from the colour roles.
 
 ### Painted themes
 
-An addon opts in with `skins = { default = "stable" }` in its spec. Its settings
+An addon opts in with `skins = { default = "ivy" }` in its spec. Its settings
 window then gets a Theme dropdown in the footer: Plain, Ivy, Moonwell,
-Stable, Forge, Crypt, Tusk and Castle.
-The choice is saved as `hammerCore.skin` and shows straight away. Addons that
+Stable, Forge, Crypt, Tusk and Castle. WoW Forever adds Match race on top and
+starts there, using `Skin.RACES`. Retail starts on the addon's `default`, since
+it has more races than there are themes.
+A pick is for every character. It's saved as `hammerCore.skin` and shows straight away. Addons that
 don't opt in look the same as before and don't ship the art, which adds about
 11 MB on disk.
 
@@ -407,6 +409,13 @@ don't opt in look the same as before and don't ship the art, which adds about
   picked and kept for next time (`src/SkinSwap.lua`). Page builds therefore run
   once per theme. A page that keeps handles on what it built in locals sets
   `panel.hcRestore` to pick them up again when its window returns.
+- An addon's own windows join in with `HC.Skin.Own`: name the fields Create fills
+  in, and how to tell it's open, hide it and show it. Call
+  `HC.Skin.CatchUp(owner)` at the top of Create. A window that says it's `busy`
+  keeps its look until it next opens. `src/SkinSwap.lua` has an example.
+- `T.Header` draws the title strip on such a window, and `T.Opacity` fades a
+  painted window's board without fading its frame or words. It returns false on
+  a plain window, where the addon fades its own fill.
 - `src/SkinLife.lua` adds the movement: glows, flames and leaves that bend, and
   drifting sparks. `LIFE` in `tools/build_skins.py` says what moves and where.
   It runs only while the window is open, and **Theme effects** turns it off.

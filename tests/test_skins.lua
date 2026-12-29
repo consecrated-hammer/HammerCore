@@ -85,6 +85,92 @@ equal(addon({}, OFFER).Skin.Chosen(), "stable", "the addon's default")
 equal(addon({ hammerCore = { skin = "tinfoil" } }, OFFER).Skin.Chosen(), "stable", "an unknown theme is the default")
 equal(addon({}, { default = "tinfoil" }).Skin.Chosen(), "plain", "an unknown default is plain")
 
+-- On Forever it follows the character's race until then, and there's a way back.
+do
+    local real, project, mainline = UnitRace, WOW_PROJECT_ID, WOW_PROJECT_MAINLINE
+    WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, 1
+    UnitRace = function() return "Orc", "Orc" end
+    local retail = open(addon({}, { default = "ivy" }))
+    equal(retail.themeSelect.text, "Ivy", "Retail starts on the default")
+    equal(#addon({}, OFFER).Skin.Choices(), 8, "and doesn't offer to match")
+    WOW_PROJECT_ID = 99
+    local function race(name) UnitRace = function() return name, name end end
+    for name, key in pairs({ NightElf = "moonwell", Human = "castle", Orc = "tusk", Scourge = "crypt",
+        Dwarf = "forge", Tauren = "stable", Skyborne = "moonwell", Pandaren = "ivy" }) do
+        local HC = addon({}, { default = "ivy" })
+        race(name)
+        equal(HC.Skin.Chosen(), key, name)
+    end
+    for name, key in pairs(addon({}, OFFER).Skin.RACES) do
+        equal(addon({}, OFFER).SkinArt[key] ~= nil, true, name .. " has a real theme")
+    end
+    local saved = {}
+    local HC = addon(saved, { default = "ivy" })
+    race("Scourge")
+    local settings = open(HC)
+    equal(settings.themeSelect.text, "Match race", "the dropdown says so")
+    equal(HC.Skin.Choices()[1], "race", "it's listed first")
+    HC.Skin.Choose("castle")
+    equal(HC.Skin.Key(), "castle", "a pick wins")
+    equal(settings.themeSelect.text, "Castle", "and is named")
+    race("Orc")
+    equal(HC.Skin.Chosen(), "castle", "on every character")
+    HC.Skin.Choose("race")
+    equal(saved.hammerCore.skin, nil, "going back forgets the pick")
+    equal(HC.Skin.Key(), "tusk", "and matches the race")
+    UnitRace, WOW_PROJECT_ID, WOW_PROJECT_MAINLINE = real, project, mainline
+end
+
+-- An addon's own windows change with the settings window.
+do
+    local saved, busy, built = {}, false, 0
+    local HC = addon(saved, OFFER)
+    local Preview = { icons = {} }
+    function Preview:Create()
+        HC.Skin.CatchUp(self)
+        if self.window then return end
+        built = built + 1
+        self.window = CreateFrame("Frame", "TestPreview", UIParent, "BackdropTemplate")
+        self.icons[1] = HC.Skin.Key()
+        HC.Theme.Surface(self.window, "outer", "edge")
+        HC.Theme.Header(CreateFrame("Frame", nil, self.window))
+    end
+    function Preview:Show() self:Create(); self.window:Show() end
+    HC.Skin.Own({ owner = Preview, fields = { "window" }, fresh = { "icons" },
+        shown = function() return Preview.window and Preview.window:IsShown() end,
+        hide = function() Preview.window:Hide() end, show = function() Preview:Show() end,
+        busy = function() return busy end })
+    HC.Skin.Choose("forge")
+    equal(built, 0, "nothing is built early")
+    HC.Skin.Choose("stable")
+    open(HC)
+    Preview:Show()
+    local first = Preview.window
+    HC.Settings.window:HookScript("OnHide", function() if Preview.window then Preview.window:Hide() end end)
+    HC.Skin.Choose("forge")
+    equal(Preview.window ~= first, true, "it's rebuilt")
+    equal(first:IsShown(), false, "the old one is put away")
+    equal(Preview.window:IsShown(), true, "and it's open again")
+    equal(Preview.icons[1], "forge", "with parts of its own")
+    equal(_G.TestPreview, Preview.window, "under its own name")
+    HC.Skin.Choose("stable")
+    equal(Preview.window, first, "the first one comes back")
+    equal(Preview.icons[1], "stable", "with its parts")
+    equal(_G.TestPreview, first, "and its name")
+    equal(HC.Theme.Opacity(first, 0.5), true, "a painted window fades its board")
+    equal(first.hcSkin.board[1].alpha, 0.5, "to what was asked")
+    busy = true
+    HC.Skin.Choose("forge")
+    equal(Preview.window, first, "a busy one keeps its look")
+    busy = false
+    first:Hide()
+    Preview:Show()
+    equal(Preview.window ~= first, true, "until it's next opened")
+    equal(Preview.icons[1], "forge", "in the theme by then")
+    HC.Skin.Choose("plain")
+    equal(HC.Theme.Opacity(Preview.window, 0.5), false, "a plain window is the addon's to fade")
+end
+
 -- A new choice is saved and shown at once: same page, no reload.
 do
     local saved = {}
