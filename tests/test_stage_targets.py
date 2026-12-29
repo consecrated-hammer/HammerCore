@@ -293,5 +293,26 @@ class StageTargetsTests(unittest.TestCase):
         self.assertNotIn("other", text)
 
 
+class UnreadableRoot(unittest.TestCase):
+    def test_a_failed_drive_only_stops_a_full_stage(self):
+        with tempfile.TemporaryDirectory() as temp:
+            good, bad, toc = Path(temp) / "good", Path(temp) / "bad", Path(temp) / "Demo.toc"
+            toc.write_text("## Version: 1.0.0\n")
+            (good / "Demo").mkdir(parents=True)
+            (good / "Demo" / "Demo.toc").write_text("## Version: 1.0.0-dev3\n")
+            real = Path.is_dir
+
+            def is_dir(path):
+                if bad in path.parents:
+                    raise OSError(5, "Input/output error")
+                return real(path)
+
+            with patch.object(Path, "is_dir", is_dir), contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(stage.dev_version(toc, "Demo", [bad, good], skip_unreadable=True), "1.0.0-dev4")
+                self.assertIn(str(bad), out.getvalue())
+                with self.assertRaises(OSError):
+                    stage.dev_version(toc, "Demo", [bad, good])
+
+
 if __name__ == "__main__":
     unittest.main()

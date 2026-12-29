@@ -67,12 +67,13 @@ def copy_runtime(source: Path, destination: Path) -> None:
         shutil.copy2(toc, destination / toc.name)
 
 
-def dev_version(toc: Path, name: str, roots: list[Path]) -> str:
+def dev_version(toc: Path, name: str, roots: list[Path], skip_unreadable: bool = False) -> str:
     """The next -devN, one above the highest seen in any client.
 
     Every TOC of the installed copy and of a set-aside `.Name.previous` copy
     counts, in every client root, so an interrupted swap never resets the
-    number and both clients carry the same version.
+    number and both clients carry the same version. With skip_unreadable, a
+    root on a failed drive is reported and left out.
     """
     match = re.search(r"^## Version:\s*(.+?)\s*$", toc.read_text(encoding="utf-8"), re.MULTILINE)
     if not match:
@@ -81,12 +82,17 @@ def dev_version(toc: Path, name: str, roots: list[Path]) -> str:
     highest = 0
     pattern = re.compile(r"^## Version:\s*" + re.escape(base) + r"-dev-?(\d+)\s*$", re.MULTILINE)
     for root in roots:
-        for folder in (root / name, root / f".{name}.previous"):
-            if not folder.is_dir():
-                continue
-            for installed in folder.glob("*.toc"):
-                for found in pattern.findall(installed.read_text(encoding="utf-8", errors="replace")):
-                    highest = max(highest, int(found))
+        try:
+            for folder in (root / name, root / f".{name}.previous"):
+                if not folder.is_dir():
+                    continue
+                for installed in folder.glob("*.toc"):
+                    for found in pattern.findall(installed.read_text(encoding="utf-8", errors="replace")):
+                        highest = max(highest, int(found))
+        except OSError as exc:
+            if not skip_unreadable:
+                raise
+            print(f"Couldn't read {root}, so its dev number wasn't counted: {exc.strerror}", flush=True)
     return f"{base}-dev{highest + 1}"
 
 
@@ -222,7 +228,8 @@ def install(source: Path, name: str, clients: list[str], everywhere: bool, packa
             job.result()
         roots = [Path(temp) / c for c in CLIENTS] + [root for root, _ in CLIENTS.values()]
         roots += [Path(root) for root in config.get("bianca", {}).values()] + laptop_roots
-        version = dev_version(source / CLIENTS[clients[0]][1].format(name=name), name, roots)
+        version = dev_version(source / CLIENTS[clients[0]][1].format(name=name), name, roots,
+                              skip_unreadable=mythic_only)
     for client in clients:
         stage(source, name, packages / client, CLIENTS[client][1].format(name=name), version)
     problems = each(lambda t: t.prepare(packages / t.client / name), targets)
