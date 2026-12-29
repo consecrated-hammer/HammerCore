@@ -112,8 +112,9 @@ function Theme.Quiet(role)
     return Theme.Skin() and "transparent" or role
 end
 
--- The theme is fixed when the settings window is built.  Changing it takes
--- effect after a reload, which keeps every control free of re-skin logic.
+-- A window keeps the theme it was built with, which keeps every control free of
+-- re-skin logic.  Painted themes each get a window of their own (SkinSwap.lua);
+-- changing one of these takes effect after a reload.
 local function unpainted()
     local state = HC.State and HC.spec and HC.State()
     local key = state and state.theme or "modern"

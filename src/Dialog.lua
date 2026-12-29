@@ -104,7 +104,7 @@ local function build()
         Dialog.current = nil
         if current.onCancel then current.onCancel() end
     end)
-    if UISpecialFrames and f:GetName() then UISpecialFrames[#UISpecialFrames + 1] = f:GetName() end
+    HC.CloseOnEscape(f)
     f:Hide()
     Dialog.frame = f
     return f

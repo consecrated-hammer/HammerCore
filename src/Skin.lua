@@ -47,7 +47,7 @@ function Skin.Chosen()
 end
 
 -- The window latches its theme as it's built, because everything on it is
--- drawn once.  A new choice waits for the reload.
+-- drawn once.  Choose moves on to another theme's window.
 function Skin.Latch()
     Skin.latched = Skin.Chosen()
 end
@@ -57,12 +57,17 @@ function Skin.Key()
 end
 
 function Skin.Choose(key)
-    HC.State().skin = key
-    if key ~= Skin.Key() then
-        HC.Settings:RequestReload("The new theme shows after a reload.")
-    else
-        HC.Settings:CancelReload("The new theme shows after a reload.")
+    local state, from = HC.State(), Skin.Key()
+    local before = state.skin
+    -- Latched first, so the open window's theme holds until the swap.
+    Skin.latched = from
+    state.skin = key
+    local ok, err = Skin.Swap.To(key)
+    if not ok then
+        state.skin = before
+        HC.Print(Skin.Label(key) .. " could not be built: " .. tostring(err))
     end
+    return ok
 end
 
 -- Colours for a painted theme: sampled from its art where they sit on it, and
@@ -94,9 +99,9 @@ function Skin.Theme()
     return themes[key], key
 end
 
-function Skin.Media(name, shared)
+function Skin.Media(name, shared, key)
     return "Interface\\AddOns\\" .. tostring(addonName) .. "\\Libs\\HammerCore\\Skins\\"
-        .. (shared and "" or Skin.Key() .. "\\") .. name
+        .. (shared and "" or (key or Skin.Key()) .. "\\") .. name
 end
 
 -- ── Pieces ─────────────────────────────────────────────────────────────────
@@ -111,7 +116,8 @@ end
 
 local function piece(frame, layer, level, file, shared)
     local texture = smooth(frame:CreateTexture(nil, layer, nil, level))
-    texture:SetTexture(Skin.Media(file, shared))
+    -- A frame goes on using the art it started with.
+    texture:SetTexture(Skin.Media(file, shared, frame.hcSkin and frame.hcSkin.key))
     return texture
 end
 
@@ -168,7 +174,7 @@ end
 local function layout(frame, set, hollow)
     local w, h = frame:GetWidth() or 0, frame:GetHeight() or 0
     if w < 2 or h < 2 then return end
-    local art = T.Skin()
+    local art = frame.hcSkin.art
     local rect, part = art.parts[set.name], PARTS[set.name]
     local px, py, pw, ph = rect[1], rect[2], rect[3], rect[4]
     local unit = ph / part.height
@@ -239,7 +245,7 @@ local function paint(frame)
         look.glow:SetPoint("TOPLEFT", 3, -3)
         look.glow:SetPoint("BOTTOMRIGHT", -3, 3)
         look.glow:SetBlendMode("ADD")
-        local glow = T.Skin().glow
+        local glow = look.art.glow
         look.glow:SetColorTexture(glow[1], glow[2], glow[3], 0.13)
     end
     if look.glow then look.glow:SetShown(hovered) end
@@ -254,7 +260,7 @@ function Skin.Surface(frame, background, border, part)
     local framed = part == "window" and "card" or part
     local look = frame.hcSkin
     if not look then
-        look = {}
+        look = { art = T.Skin(), key = Skin.Key() }
         frame.hcSkin = look
         if frame.SetBackdrop then frame:SetBackdrop(nil) end
         look.base = slices(frame, framed, -7)

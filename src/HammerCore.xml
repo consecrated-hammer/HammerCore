@@ -56,4 +56,5 @@
     <Script file="Quiz_race.lua"/>
     <Script file="Quiz_winterveil.lua"/>
     <Script file="Quiz.lua"/>
+    <Script file="SkinSwap.lua"/>
 </Ui>

@@ -702,7 +702,7 @@ function Settings:Create()
     self:RefreshSearch()
     frame:Hide()
     -- Escape closes the window like any Blizzard panel.
-    if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = frame:GetName() end
+    HC.CloseOnEscape(frame)
     return frame
 end
 

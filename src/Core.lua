@@ -49,6 +49,23 @@ function HC.FrameName(suffix)
     return addonName .. suffix
 end
 
+-- Escape closes a window by looking its name up, so each name is listed once
+-- and points at the frame in use: painted themes keep one of each window.
+function HC.NameFrame(frame)
+    local name = frame:GetName()
+    if name then _G[name] = frame end
+end
+
+function HC.CloseOnEscape(frame)
+    local name = frame:GetName()
+    if not (UISpecialFrames and name) then return end
+    HC.NameFrame(frame)
+    for _, listed in ipairs(UISpecialFrames) do
+        if listed == name then return end
+    end
+    UISpecialFrames[#UISpecialFrames + 1] = name
+end
+
 function HC.Print(message)
     print("|cff" .. HC.CHAT_COLOUR .. HC.name .. ":|r " .. tostring(message))
 end

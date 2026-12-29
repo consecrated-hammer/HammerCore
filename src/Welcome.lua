@@ -417,7 +417,7 @@ function Welcome:Create()
     frame.footer:SetJustifyH("LEFT")
     if frame.footer.SetWordWrap then frame.footer:SetWordWrap(false) end
 
-    if UISpecialFrames and frame:GetName() then UISpecialFrames[#UISpecialFrames + 1] = frame:GetName() end
+    HC.CloseOnEscape(frame)
     self.frame = frame
     return frame
 end

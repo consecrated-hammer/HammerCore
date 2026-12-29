@@ -47,7 +47,7 @@ function Copy:Create()
     close:SetText("Close")
     close:SetScript("OnClick", function() frame:Hide() end)
     frame:SetScript("OnHide", function() edit:ClearFocus() end)
-    if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = frame:GetName() end
+    HC.CloseOnEscape(frame)
     self.frame = frame
     return frame
 end

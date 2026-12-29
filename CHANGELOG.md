@@ -7,7 +7,7 @@ and HammerCore uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-- Painted window themes for addons that opt in: Stable timber, Ivy and bark, Forge iron, Crypt bone, Tusk and hide, Castle gold and Moonwell silver, plus Plain. Players pick one from the Theme dropdown at the bottom of the settings window.
+- Painted window themes for addons that opt in: Stable timber, Ivy and bark, Forge iron, Crypt bone, Tusk and hide, Castle gold and Moonwell silver, plus Plain. Players pick one from the Theme dropdown at the bottom of the settings window, and it changes on the spot.
 - Tools: `build_skins.py` cuts the theme art and checks that words stay readable on it. `stage.py --mythic-only` stages to Mythic and nowhere else.
 - Dropdowns with a search box are only as tall as their entries, and scroll after twelve.
 - Addons can have an entry on Titan Panel and other data bars, with live text and a tooltip. Clicks match the minimap button.

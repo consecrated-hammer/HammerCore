@@ -528,7 +528,7 @@ function WhatsNew:Create()
     close:SetPoint("BOTTOMRIGHT", -16, 14)
     close:SetText("Close")
     close:SetScript("OnClick", function() frame:Hide() end)
-    if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = frame:GetName() end
+    HC.CloseOnEscape(frame)
     self.frame = frame
     return frame
 end

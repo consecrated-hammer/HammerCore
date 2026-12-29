@@ -317,7 +317,7 @@ function Quiz:Create()
         Quiz.phase = nil
         frame.destinationPopup:Hide()
     end)
-    if UISpecialFrames then UISpecialFrames[#UISpecialFrames + 1] = frame:GetName() end
+    HC.CloseOnEscape(frame)
     self.frame = frame
     return frame
 end

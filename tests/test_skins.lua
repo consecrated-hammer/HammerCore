@@ -57,19 +57,149 @@ equal(addon({}, OFFER).Skin.Chosen(), "stable", "the addon's default")
 equal(addon({ hammerCore = { skin = "tinfoil" } }, OFFER).Skin.Chosen(), "stable", "an unknown theme is the default")
 equal(addon({}, { default = "tinfoil" }).Skin.Chosen(), "plain", "an unknown default is plain")
 
--- A new choice is saved at once, waits for a reload, and can be undone.
+-- A new choice is saved and shown at once: same page, no reload.
 do
     local saved = {}
     local HC = addon(saved, OFFER)
     local settings = open(HC)
+    local stable = settings.window
     HC.Skin.Choose("forge")
     equal(saved.hammerCore.skin, "forge", "the choice is saved")
-    equal(HC.Skin.Key(), "stable", "the open window keeps its theme")
-    equal(settings.reloadButton:IsShown(), true, "Reload UI appears")
+    equal(HC.Skin.Key(), "forge", "and in use")
+    equal(settings.window ~= stable, true, "in a window of its own")
+    equal(stable:IsShown(), false, "the old one is gone")
+    equal(settings.window:IsShown(), true, "the new one is up")
+    equal(settings.selected, "General", "on the same page")
+    equal(settings.pages.General:IsShown(), true, "which is showing")
+    equal(settings.themeSelect.text, "Forge iron", "the dropdown says so")
+    equal(settings.reloadButton:IsShown(), false, "with no Reload UI")
+    equal(_G[settings.window:GetName()], settings.window, "Escape closes the new one")
+    local forge = settings.window
     HC.Skin.Choose("stable")
-    equal(settings.reloadButton:IsShown(), false, "and goes when the choice is undone")
+    equal(settings.window, stable, "going back reuses the first window")
+    equal(stable:IsShown() and not forge:IsShown(), true, "one at a time")
+    equal(settings.themeSelect.text, "Stable timber", "its dropdown caught up")
+    equal(_G[stable:GetName()], stable, "Escape follows it back")
+    local listed = 0
+    for _, name in ipairs(UISpecialFrames) do if name == stable:GetName() then listed = listed + 1 end end
+    equal(listed, 1, "Escape lists the window once")
     HC.Skin.Choose("forge")
+    equal(settings.window, forge, "and so does going forward")
     equal(addon(saved, OFFER).Skin.Chosen(), "forge", "the choice survives a reload")
+end
+
+-- Every theme to every other, plain included, with nothing failing to build.
+do
+    local HC = addon({}, OFFER)
+    local settings = open(HC)
+    for _, first in ipairs(HC.Skin.ORDER) do
+        for _, second in ipairs(HC.Skin.ORDER) do
+            equal(HC.Skin.Choose(first), true, first)
+            equal(HC.Skin.Choose(second), true, first .. " to " .. second)
+            equal(next(settings.errors), nil, second .. " built every page")
+            equal(settings.window:IsShown(), true, second .. " is showing")
+        end
+    end
+end
+
+-- What was going on carries over: tab, position, scale, a reload asked for.
+do
+    local saved = {}
+    local HC = addon(saved, OFFER)
+    HC.Settings:NewPage({ name = "Tabbed", tabs = {
+        { name = "One", build = function(_, y) return y end },
+        { name = "Two", build = function(panel, y)
+            panel.hcRestore = function() saved.restored = (saved.restored or 0) + 1 end
+            return y
+        end },
+    } })
+    local settings = open(HC)
+    settings:Show("Tabbed", "Two")
+    HC.Skin.Choose("ivy")
+    equal(settings.pages.Tabbed.selectedTab, "Two", "the tab carries over")
+    equal(saved.restored, nil, "a new window has nothing to restore")
+    settings:Show("Tabbed", "One")
+    saved.hammerCore.settingsScale = 0.8
+    saved.hammerCore.settingsPoint = { "TOP", "TOP", 5, -6 }
+    settings:RequestReload("Something else.")
+    HC.Skin.Choose("stable")
+    equal(settings.pages.Tabbed.selectedTab, "One", "to a kept window too")
+    equal(saved.restored, 1, "whose pages pick up their pieces")
+    equal(settings.reloadButton:IsShown(), true, "another setting's reload is still offered")
+    equal(settings.scaleValue.text, "80%", "the scale caught up")
+    HC.Skin.Choose("forge")
+    equal(settings.reloadButton:IsShown(), true, "in a new window as well")
+end
+
+-- The smaller windows change too.
+do
+    local HC = addon({}, OFFER)
+    open(HC)
+    local menu = HC.Menu:Open({ { text = "One" } }) or HC.Menu.frame
+    HC.Copy:Show("Report", "text")
+    local copy = HC.Copy.frame
+    local cancelled = false
+    HC.Dialog:Confirm({ text = "Sure?", onCancel = function() cancelled = true end })
+    local dialog = HC.Dialog.frame
+    HC.Skin.Choose("castle")
+    equal(menu:IsShown() or copy:IsShown() or dialog:IsShown(), false, "open pop-ups close")
+    equal(cancelled, false, "without answering for the player")
+    HC.Dialog:Confirm({ text = "Sure?" })
+    equal(HC.Dialog.frame ~= dialog, true, "the next dialog is new")
+    equal(HC.Dialog.frame.hcSkin.key, "castle", "and in the new theme")
+    equal(dialog.hcSkin.key, "stable", "the old one keeps its own art")
+    equal(_G[dialog:GetName()], HC.Dialog.frame, "Escape finds the one in use")
+    HC.Skin.Choose("plain")
+    dialog:SetBackdropBorderColor(1, 1, 1, 1)
+    dialog.scripts.OnShow(dialog)
+    HC.Dialog:Confirm({ text = "Sure?" })
+    equal(HC.Dialog.frame.hcSkin, nil, "Plain is plain")
+    HC.Skin.Choose("stable")
+    HC.Dialog:Confirm({ text = "Sure?" })
+    equal(HC.Dialog.frame, dialog, "and the first is used again")
+end
+
+-- An open tour or quiz stays as it is, and is put away under its own theme.
+do
+    local HC = addon({}, OFFER)
+    open(HC)
+    local tour = HC.Welcome:Create()
+    tour:Show()
+    HC.Skin.Choose("ivy")
+    equal(HC.Welcome.frame, tour, "an open tour stays")
+    equal(tour:IsShown(), true, "and stays open")
+    tour:Hide()
+    HC.Skin.Choose("forge")
+    equal(HC.Welcome.frame, nil, "a closed one goes")
+    HC.Skin.Choose("stable")
+    equal(HC.Welcome.frame, tour, "and returns with its own theme")
+end
+
+-- A theme that can't be built leaves the old one up and the choice alone.
+do
+    local saved = {}
+    local HC = addon(saved, OFFER)
+    local settings = open(HC)
+    local before = settings.window
+    local real = HC.Skin.Window
+    HC.Skin.Window = function() error("no art") end
+    equal(HC.Skin.Choose("tusk"), false, "the failure is reported")
+    equal(settings.window, before, "the old window is back")
+    equal(before:IsShown(), true, "and showing")
+    equal(HC.Skin.Key(), "stable", "in its own theme")
+    equal(saved.hammerCore.skin, nil, "the choice wasn't kept")
+    equal(_G[before:GetName()], before, "Escape still closes it")
+    HC.Skin.Window = real
+    equal(HC.Skin.Choose("tusk"), true, "and it can be tried again")
+end
+
+-- Picking before the window has ever been built just uses it.
+do
+    local HC = addon({}, OFFER)
+    HC.Skin.Choose("moonwell")
+    equal(HC.Settings.window, nil, "nothing is built early")
+    open(HC)
+    equal(HC.Skin.Key(), "moonwell", "the window comes up in it")
 end
 
 -- Painted controls follow their state; floating buttons are never painted.

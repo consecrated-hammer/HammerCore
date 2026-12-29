@@ -396,12 +396,16 @@ Classic. Everything else follows from the colour roles.
 An addon opts in with `skins = { default = "stable" }` in its spec. Its settings
 window then gets a Theme dropdown in the footer: Plain, Stable timber, Ivy and
 bark, Forge iron, Crypt bone, Tusk and hide, Castle gold and Moonwell silver.
-The choice is saved as `hammerCore.skin` and shows after a reload. Addons that
+The choice is saved as `hammerCore.skin` and shows straight away. Addons that
 don't opt in look the same as before and don't ship the art, which adds about
 11 MB on disk.
 
 - `T.Surface` paints panels, fields and buttons by background role. Pass
   `"flat"` for anything on the game screen itself, such as a floating button.
+- Each theme has its own settings window and pop-ups, built when it's first
+  picked and kept for next time (`src/SkinSwap.lua`). Page builds therefore run
+  once per theme. A page that keeps handles on what it built in locals sets
+  `panel.hcRestore` to pick them up again when its window returns.
 - The masters are in `art/skins`, made with OpenAI's image generator. Run
   `tools/build_skins.py` after changing one (it needs Pillow and NumPy). It
   writes `skins/` and `src/SkinArt.lua`, and fails if words would drop below
