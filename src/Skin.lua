@@ -80,8 +80,8 @@ function Skin.Picked()
 end
 
 local function forRace()
-    local _, race = UnitRace("player")
-    return Skin.RACES[race] or default()
+    local race = UnitRace and select(2, UnitRace("player"))
+    return race and Skin.RACES[race] or default()
 end
 
 -- The theme that comes to.
