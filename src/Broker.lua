@@ -30,7 +30,7 @@ end
 local function leftClick()
     local own = brokerSpec()
     if not own.leftClick then own = type(HC.spec.minimap) == "table" and HC.spec.minimap or {} end
-    if not own.leftClick then return function() HC.Settings:Toggle() end, "settings" end
+    if not own.leftClick then return function() HC.Minimap.OpenSettings(true) end, "settings" end
     local label = own.leftClickLabel
     if type(label) == "function" then label = label() end
     return own.leftClick, tostring(label or "open")

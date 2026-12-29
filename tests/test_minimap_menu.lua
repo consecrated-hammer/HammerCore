@@ -140,4 +140,22 @@ do
     equal(rows["Minimap right-click"], nil, "no HammerCore right-click row")
 end
 
+-- An addon can say which page the button opens; without one it's the last page.
+do
+    local page = "Visibility"
+    local HC = addon({ minimap = { page = function() return page end } })
+    HC.Settings:Show("About"); HC.Settings:Hide()
+    wow.Click(HC.Minimap.button, "LeftButton")
+    equal(HC.Settings.selected, "Visibility", "a click opens the addon's page")
+    HC.Settings:Show("About")
+    wow.Click(HC.Minimap.button, "LeftButton")
+    equal(HC.Settings:IsShown(), false, "a click closes settings on any page")
+    HC.Minimap:MenuItems()[1].func()
+    equal(HC.Settings.selected, "Visibility", "the menu opens it too")
+    HC.Settings:Show("About"); HC.Settings:Hide()
+    page = nil
+    wow.Click(HC.Minimap.button, "LeftButton")
+    equal(HC.Settings.selected, "About", "with no page it's the last one used")
+end
+
 io.write("test_minimap_menu: ok\n")

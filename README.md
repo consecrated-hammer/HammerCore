@@ -55,6 +55,7 @@ HC:Init({
     about = { note = "NOTE", tips = { "..." }, credit = "..." },
     minimap = { rightClick = fn, rightClickLabel = "lock" },
     -- Optional leftClick / leftClickLabel override the default settings click.
+    -- page (a name or function) picks the settings page the button opens.
     toggle = { help = "Show or hide the frame", run = fn },
     resetPosition = fn,
     railButton = { label = fn, run = fn, active = fn },  -- optional rail action

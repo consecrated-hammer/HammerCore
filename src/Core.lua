@@ -89,7 +89,9 @@ end
 --                            (see Pages.lua)
 --   minimap                  { icon?, leftClick = fn?, leftClickLabel = "..."?,
 --                              menu = fn? returning HC.Menu items (or a table),
---                              rightClick = fn?, rightClickLabel = "..."? }
+--                              rightClick = fn?, rightClickLabel = "..."?,
+--                              page = string|fn? the settings page it opens;
+--                              nil for the last one you had open }
 --                            Right-click opens a menu: "<name> settings",
 --                            "Profiles" with profiles, a line, then `menu`'s
 --                            items. The "Minimap right-click" setting (Menu or

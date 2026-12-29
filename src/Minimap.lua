@@ -25,11 +25,21 @@ function MinimapButton.RightClickMode()
     return RIGHT_CLICK[mode] and mode or "menu"
 end
 
+-- Opens settings from the minimap button, its menu or a data bar: on the page
+-- spec.minimap.page names, or the last one you had open. `toggle` closes a
+-- window that's already open instead.
+function MinimapButton.OpenSettings(toggle)
+    if toggle and HC.Settings:IsShown() then return HC.Settings:Hide() end
+    local page = minimapSpec().page
+    if type(page) == "function" then page = page() end
+    HC.Settings:Show(page)
+end
+
 -- The default right-click menu: settings, Profiles when the addon has them,
 -- then the addon's items after a line.  Addons can open the same menu from
 -- their own frames, so every right-click menu matches.
 function MinimapButton:MenuItems()
-    local items = { { text = HC.name .. " settings", func = function() HC.Settings:Show() end } }
+    local items = { { text = HC.name .. " settings", func = function() MinimapButton.OpenSettings() end } }
     local profilesPage = HC.Settings and HC.Settings.ProfilesPageName and HC.Settings:ProfilesPageName()
     if profilesPage and HC.Profiles and HC.Profiles.enabled then
         items[#items + 1] = { text = "Profiles", func = function() HC.Settings:Show(profilesPage) end }
@@ -55,7 +65,7 @@ end
 
 -- anchor: a frame to open beneath, or nil for the cursor.
 function MinimapButton:OpenMenu(anchor)
-    if not HC.Menu then return HC.Settings:Toggle() end
+    if not HC.Menu then return MinimapButton.OpenSettings(true) end
     return HC.Menu:Open(self:MenuItems(), anchor)
 end
 
@@ -64,7 +74,7 @@ function MinimapButton:RightClick()
     if mode == "custom" then
         spec.rightClick()
     elseif mode == "settings" then
-        HC.Settings:Toggle()
+        MinimapButton.OpenSettings(true)
     else
         self:OpenMenu()
     end
@@ -148,7 +158,7 @@ function MinimapButton:Create()
         if button == "RightButton" then
             MinimapButton:RightClick()
         else
-            if spec.leftClick then spec.leftClick() else HC.Settings:Toggle() end
+            if spec.leftClick then spec.leftClick() else MinimapButton.OpenSettings(true) end
         end
     end)
     b:SetScript("OnEnter", function(self)

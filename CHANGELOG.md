@@ -7,6 +7,7 @@ and HammerCore uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Addons can choose which settings page the minimap button opens with `minimap.page`. Without it, settings still open on the last page you used.
 - Painted window themes for addons that opt in: Ivy, Moonwell, Stable, Forge, Crypt, Tusk and Castle, plus Plain. Players pick one from the Theme dropdown at the bottom of the settings window, and it changes on the spot.
 - Tools: `build_skins.py` cuts the theme art and checks that words stay readable on it. `stage.py --mythic-only` stages to Mythic and nowhere else.
 - Dropdowns with a search box are only as tall as their entries, and scroll after twelve.

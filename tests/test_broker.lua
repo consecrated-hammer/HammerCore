@@ -71,7 +71,7 @@ equal(next(objects), nil, "addons opt in")
 -- A launcher shares the minimap button's clicks.
 library(); HC = addon({ broker = {} })
 local toggled, right = 0, 0
-HC.Settings.Toggle = function() toggled = toggled + 1 end
+HC.Minimap.OpenSettings = function() toggled = toggled + 1 end
 HC.Minimap.RightClick = function() right = right + 1 end
 local entry = objects.TestAddon
 equal(entry.type, "launcher", "no text"); equal(entry.icon, "icon", "the addon's icon")
@@ -82,7 +82,7 @@ equal(lines(entry), "TestAddon|Click: settings|Right-click: menu", "the tooltip 
 -- An addon that hides itself in combat doesn't open from a bar either.
 library(); HC = addon({ broker = {}, hideInCombat = true })
 toggled, right = 0, 0
-HC.Settings.Toggle = function() toggled = toggled + 1 end
+HC.Minimap.OpenSettings = function() toggled = toggled + 1 end
 HC.Minimap.RightClick = function() right = right + 1 end
 local calm = InCombatLockdown
 InCombatLockdown = function() return true end
