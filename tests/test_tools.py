@@ -58,6 +58,19 @@ def main() -> int:
         extra.write_bytes(b"not pinned")
         out = run(sys.executable, str(TOOLS / "check.py"), str(addon), expect=1)
         assert "unexpected Textures/Extra.tga" in out, "a stray file in a vendored subfolder is caught"
+        # An addon that offers window themes carries their art; others don't.
+        core.write_text(core.read_text().replace("\n-- hand edit\n", ""))
+        extra.unlink()
+        assert not (addon / "Libs/HammerCore/Skins").exists(), "no theme art unless the addon asks for it"
+        options = addon / "Options.lua"
+        before = options.read_text()
+        options.write_text(before + '\nlocal spec = {\n    skins = { default = "stable" },\n}\n')
+        out = run(sys.executable, str(TOOLS / "check.py"), str(addon), expect=1)
+        assert "missing Skins/stable/Header.blp" in out, "theme art is expected once it's offered"
+        shutil.copytree(ROOT / "skins", addon / "Libs/HammerCore/Skins")
+        run(sys.executable, str(TOOLS / "check.py"), str(addon))
+        shutil.rmtree(addon / "Libs/HammerCore/Skins")
+        options.write_text(before)
         stray = addon / "Stray.lua"
         stray.write_text("local x = 1\n")
         out = run(sys.executable, str(TOOLS / "toc_check.py"), str(addon), expect=1)

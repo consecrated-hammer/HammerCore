@@ -3,7 +3,8 @@
 
 Usage: sync.py <addon-dir> [--allow-dirty]
 
-Copies src/ to <addon>/Libs/HammerCore/ and the test harness to
+Copies src/ to <addon>/Libs/HammerCore/ (with skins/ as Skins/ when the addon
+offers window themes) and the test harness to
 <addon>/tests/hammercore/, then records the version and commit in
 Libs/HammerCore/VERSION.  check.py later proves the copy matches that commit.
 """
@@ -15,6 +16,8 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
+
+from skins import offers_skins
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -46,12 +49,14 @@ def main() -> int:
     addon = args.addon.resolve()
     if not (addon / ".git").exists():
         raise SystemExit(f"{addon} is not an addon repository")
-    dirty = git("status", "--porcelain", "--", "src", "tests/wow.lua")
+    dirty = git("status", "--porcelain", "--", "src", "skins", "tests/wow.lua")
     if dirty and not args.allow_dirty:
-        raise SystemExit("HammerCore src/ has uncommitted changes; commit first so the pin is real")
+        raise SystemExit("HammerCore src/ or skins/ has uncommitted changes; commit first so the pin is real")
     commit = git("rev-parse", "HEAD")
     library = addon / "Libs" / "HammerCore"
     replace_tree(ROOT / "src", library)
+    if offers_skins(addon):
+        shutil.copytree(ROOT / "skins", library / "Skins")
     (library / "VERSION").write_text(f"version={version()}\ncommit={commit}\n", encoding="utf-8")
     harness = addon / "tests" / "hammercore"
     harness.mkdir(parents=True, exist_ok=True)

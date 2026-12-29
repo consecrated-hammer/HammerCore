@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stage a dev build of an addon on Mythic, Kevin's MacBook and in Bianca's Syncthing shares.
 
-Usage: stage.py <addon-dir> [--client retail|forever|both] [--everywhere] [--discord [--note TEXT]]
+Usage: stage.py <addon-dir> [--client retail|forever|both] [--everywhere | --mythic-only] [--discord [--note TEXT]]
        stage.py <addon-dir> --mirror | --output DIR
 
 By default it stages every client the addon ships a TOC for: straight to
@@ -12,6 +12,7 @@ compared before anything installed changes, and `mythic.py check` later says if
 something has replaced it. No rollback copy is kept: to go
 back, stage an older commit from git.
 
+--mythic-only leaves Bianca's copy and the MacBook alone.
 --mirror writes to Kevin's Syncthing folders instead of Mythic, for when it's
 off. The MacBook still gets the build.
 --output builds into DIR and installs nothing.
@@ -200,12 +201,13 @@ def stage_macbook(name: str, version: str, targets: list, packages: dict[str, Pa
     return problems
 
 
-def install(source: Path, name: str, clients: list[str], everywhere: bool, packages: Path) -> str:
-    """Stage to Mythic, Bianca and the MacBook. Leaves the build in packages/<client>/<name>."""
+def install(source: Path, name: str, clients: list[str], everywhere: bool, packages: Path,
+            mythic_only: bool = False) -> str:
+    """Stage to Mythic, Bianca and the MacBook, or just Mythic. Leaves the build in packages/<client>/<name>."""
     config = mythic.targets()
     targets = [SftpTarget("Mythic", c, mythic.interface(c)) for c in clients]
     skipped = []
-    for client in clients:
+    for client in [] if mythic_only else clients:
         root = config.get("bianca", {}).get(client)
         if root and (everywhere or (Path(root) / name).is_dir()):
             targets.append(FolderTarget("Bianca", client, Path(root)))
@@ -233,7 +235,8 @@ def install(source: Path, name: str, clients: list[str], everywhere: bool, packa
         print(f"Staged {name} {version} on {target.label} {target.client}", flush=True)
     for client in skipped:
         print(f"Skipped Bianca {client}: {name} isn't installed there (--everywhere adds it)")
-    problems += stage_macbook(name, version, laptop, {c: packages / c for c in clients})
+    if not mythic_only:
+        problems += stage_macbook(name, version, laptop, {c: packages / c for c in clients})
     if problems:
         raise SystemExit("Not staged everywhere:\n" + "\n".join(problems))
     return version
@@ -246,6 +249,7 @@ def main() -> int:
                         help="default: every client the addon has a TOC for")
     where = parser.add_mutually_exclusive_group()
     where.add_argument("--everywhere", action="store_true", help="also install it for Bianca where it's missing")
+    where.add_argument("--mythic-only", action="store_true", help="leave Bianca's copy and the MacBook alone")
     where.add_argument("--mirror", action="store_true", help="write to Kevin's Syncthing folders instead of Mythic")
     where.add_argument("--output", type=Path, help="build into DIR and install nothing")
     parser.add_argument("--discord", action="store_true", help="then post the build zip to the Discord dev-builds channel")
@@ -268,7 +272,7 @@ def main() -> int:
     if not (args.mirror or args.output):
         with only_one(name), tempfile.TemporaryDirectory() as packages:
             try:
-                install(source, name, clients, args.everywhere, Path(packages))
+                install(source, name, clients, args.everywhere, Path(packages), args.mythic_only)
             except mythic.SftpError as exc:
                 raise SystemExit(f"Nothing was changed. Mythic: {exc}\nIf it's off, --mirror stages through Syncthing.")
             if args.discord:

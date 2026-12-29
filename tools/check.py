@@ -22,6 +22,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from skins import offers_skins
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -106,18 +108,22 @@ def main() -> int:
     commit = fields.get("commit", "")
     # Recursive: src/ has subfolders such as Textures.  Paths are relative
     # to src/ and use forward slashes, matching git's own listing.
-    listing = subprocess.run(["git", "-C", str(ROOT), "ls-tree", "-r", "-z", "--name-only", commit, "src/"],
+    listing = subprocess.run(["git", "-C", str(ROOT), "ls-tree", "-r", "-z", "--name-only", commit, "src/", "skins/"],
                              capture_output=True, text=True)
     if listing.returncode != 0:
         print(f"{addon.name}: pinned commit {commit} is not in this HammerCore checkout")
         return 1
     problems = []
-    expected = {name[len("src/"):] for name in listing.stdout.split("\0") if name.startswith("src/")}
-    for name in sorted(expected):
+    names = listing.stdout.split("\0")
+    expected = {name[len("src/"):]: name for name in names if name.startswith("src/")}
+    # The window themes' art, only for addons that offer them.
+    if offers_skins(addon):
+        expected |= {f"Skins/{name[len('skins/'):]}": name for name in names if name.startswith("skins/")}
+    for name, source in sorted(expected.items()):
         vendored = library / name
         if not vendored.is_file():
             problems.append(f"missing {name}")
-        elif vendored.read_bytes() != pinned_file(commit, f"src/{name}"):
+        elif vendored.read_bytes() != pinned_file(commit, source):
             problems.append(f"modified {name}")
     for path in sorted(library.rglob("*")):
         if not path.is_file():

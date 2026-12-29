@@ -213,6 +213,8 @@ function UI.Switch(parent)
     middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
     local knob = T.Icon(track:CreateTexture(nil, "OVERLAY"), "Circle.tga")
     knob:SetSize(14, 14)
+    local painted = T.Skin() ~= nil
+    if painted then HC.Skin.Part(knob, "knob", 20) end
     btn.track, btn.knob = track, knob
     local function paint(self)
         local role = self.checked and "accent" or "edge"
@@ -226,6 +228,10 @@ function UI.Switch(parent)
         else
             knob:SetPoint("LEFT", track, "LEFT", 3, 0)
             knob:SetVertexColor(T.Unpack("muted"))
+        end
+        if painted then
+            local shade = self.checked and 1 or 0.62
+            knob:SetVertexColor(shade, shade, shade)
         end
         local enabled = self.enabled ~= false
         track:SetAlpha(enabled and 1 or 0.4)
@@ -266,7 +272,8 @@ function UI.Button(parent, width, height, variant)
         button = CreateFrame("Button", nil, parent, "BackdropTemplate")
         button:SetSize(width or 160, height or 22)
         local border = variant == "danger" and "danger" or variant == "primary" and "accent" or "edge"
-        T.Surface(button, "raised", border)
+        T.Surface(button, "raised", border, "button")
+        if T.Skin() then HC.Skin.Pressable(button) end
         button.Text = UI.FontString(button, "GameFontHighlight", variant == "danger" and "danger" or "text")
         button.Text:SetAllPoints()
         button.Text:SetJustifyH("CENTER")
@@ -316,6 +323,11 @@ function UI.SelectButton(parent, width, height)
     return button
 end
 
+-- How far a popup's rows sit in from its edge: a painted frame is thicker.
+function UI.MenuInset()
+    return T.Skin() and 9 or 5
+end
+
 -- One popup list shared by every dropdown.  The full-screen click catcher
 -- closes it when the player clicks anywhere else, without polling the mouse.
 -- choices() returns values, labels; it is re-read on every open so session
@@ -323,7 +335,7 @@ end
 local function popupMenu(button, choices, get, pick)
     local menu, dismiss, items = nil, nil, {}
     local function paint(item, active, hovered)
-        item:SetBackdropColor(T.Unpack((active or hovered) and "menuActive" or "rail"))
+        item:SetBackdropColor(T.Unpack((active or hovered) and "menuActive" or T.Quiet("rail")))
         item.activeBar:SetShown(active)
         T.Text(item.label, active and "text" or "muted")
     end
@@ -346,13 +358,14 @@ local function popupMenu(button, choices, get, pick)
     local function fill()
         local values, labels = choices()
         local width = button:GetWidth() or 160
-        menu:SetSize(width, math.max(1, #values) * 26 + 10)
+        local inset = UI.MenuInset()
+        menu:SetSize(width, math.max(1, #values) * 26 + inset * 2)
         for index, value in ipairs(values) do
             local item = items[index]
             if not item then
                 item = CreateFrame("Button", nil, menu, "BackdropTemplate")
-                item:SetPoint("TOPLEFT", 5, -5 - (index - 1) * 26)
-                T.Surface(item, "rail")
+                item:SetPoint("TOPLEFT", inset, -inset - (index - 1) * 26)
+                T.Surface(item, T.Quiet("rail"))
                 item.activeBar = T.Fill(item:CreateTexture(nil, "ARTWORK"), "selected")
                 item.activeBar:SetPoint("TOPLEFT")
                 item.activeBar:SetPoint("BOTTOMLEFT")
@@ -370,7 +383,7 @@ local function popupMenu(button, choices, get, pick)
                 end)
                 items[index] = item
             end
-            item:SetSize(width - 10, 24)
+            item:SetSize(width - inset * 2, 24)
             item.value = value
             item.label:SetText(labels[index] or "—")
             paint(item, get() == value, false)
@@ -383,12 +396,18 @@ local function popupMenu(button, choices, get, pick)
         if menu:IsShown() then menu:Hide(); return end
         fill()
         menu:ClearAllPoints()
-        menu:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -5)
+        if self.hcMenuUp then
+            menu:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 0, 5)
+        else
+            menu:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -5)
+        end
         dismiss:Show()
         menu:Show()
     end)
     return function() if menu then menu:Hide() end end
 end
+-- For a dropdown outside the page rows; button.hcMenuUp opens it upwards.
+UI.SelectMenu = popupMenu
 
 -- ── Row controls ───────────────────────────────────────────────────────────
 
@@ -819,7 +838,8 @@ local function checklist(btn, panel, spec, render)
         menu:SetFrameLevel(200)
         menu:SetClampedToScreen(true)
         T.Surface(menu, "menu", "menuEdge")
-        local menuWidth, cursorY = btn:GetWidth(), -5
+        local inset = UI.MenuInset()
+        local menuWidth, cursorY = btn:GetWidth(), -inset
         controls = {}
         -- spec.bulk: Select all / Deselect all across the top, as in
         -- Blizzard's own filter menus. true sets every tickable item; a
@@ -851,9 +871,9 @@ local function checklist(btn, panel, spec, render)
                 cursorY = cursorY - 24
             else
                 local choice = CreateFrame("Button", nil, menu, "BackdropTemplate")
-                choice:SetSize(menuWidth - 10, 26)
-                choice:SetPoint("TOPLEFT", 5, cursorY)
-                T.Surface(choice, "rail")
+                choice:SetSize(menuWidth - inset * 2, 26)
+                choice:SetPoint("TOPLEFT", inset, cursorY)
+                T.Surface(choice, T.Quiet("rail"))
                 choice.check = UI.CheckButton(choice)
                 choice.check:SetPoint("LEFT", 8, 0)
                 -- The tick is drawn by a button of its own; let clicks on it
@@ -870,12 +890,12 @@ local function checklist(btn, panel, spec, render)
                     refreshChecks()
                 end)
                 choice:HookScript("OnEnter", function(self) self:SetBackdropColor(T.Unpack("menuActive")) end)
-                choice:HookScript("OnLeave", function(self) self:SetBackdropColor(T.Unpack("rail")) end)
+                choice:HookScript("OnLeave", function(self) self:SetBackdropColor(T.Unpack(T.Quiet("rail"))) end)
                 controls[#controls + 1] = choice
                 cursorY = cursorY - 28
             end
         end
-        menu:SetSize(menuWidth, -cursorY + 5)
+        menu:SetSize(menuWidth, -cursorY + inset)
         menu:SetScript("OnHide", function() dismiss:Hide() end)
         dismiss:SetScript("OnClick", function() menu:Hide() end)
         menu:Hide()
@@ -992,11 +1012,11 @@ function UI.SearchPicker(panel, label, hint, y, spec, width, offset)
             if item and not entry then
                 entry = CreateFrame("Button", nil, list.content, "BackdropTemplate")
                 entry:SetHeight(PICKER_ROW_H)
-                T.Surface(entry, "menu")
+                T.Surface(entry, T.Quiet("menu"))
                 entry.label = UI.FontString(entry, "GameFontHighlightSmall")
                 entry.label:SetPoint("LEFT", 8, 0)
                 entry:HookScript("OnEnter", function(self) self:SetBackdropColor(T.Unpack("menuActive")) end)
-                entry:HookScript("OnLeave", function(self) self:SetBackdropColor(T.Unpack("menu")) end)
+                entry:HookScript("OnLeave", function(self) self:SetBackdropColor(T.Unpack(T.Quiet("menu"))) end)
                 entry:SetScript("OnClick", function(self)
                     spec.set(self.item.value)
                     render()

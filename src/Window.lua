@@ -79,15 +79,26 @@ local function createBody(page, build, columns, top)
 
     local scroll = CreateFrame("ScrollFrame", nil, body)
     scroll:SetPoint("TOPLEFT", 0, contentTop)
-    scroll:SetPoint("BOTTOMRIGHT", -16, 8)
+    -- A painted window's right frame needs room beside the scroll bar.
+    local skinned = T.Skin() ~= nil
+    local edge = skinned and 24 or 8
+    local scrollRight = skinned and -35 or -16
+    scroll:SetPoint("BOTTOMRIGHT", scrollRight, 8)
     local bar = CreateFrame("Slider", nil, body)
     bar:SetOrientation("VERTICAL")
-    bar:SetWidth(4)
-    bar:SetPoint("TOPRIGHT", body, "TOPRIGHT", -8, contentTop)
-    bar:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -8, 8)
-    T.Fill(bar:CreateTexture(nil, "BACKGROUND"), "edge"):SetAllPoints()
+    bar:SetWidth(skinned and 8 or 4)
+    bar:SetPoint("TOPRIGHT", body, "TOPRIGHT", -edge, contentTop)
+    bar:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -edge, 8)
+    local track = T.Fill(bar:CreateTexture(nil, "BACKGROUND"), skinned and "field" or "edge")
+    if skinned then
+        track:SetPoint("TOPLEFT", 2, 0)
+        track:SetPoint("BOTTOMRIGHT", -2, 0)
+    else
+        track:SetAllPoints()
+    end
     local thumb = T.Fill(bar:CreateTexture(nil, "ARTWORK"), "accent")
     thumb:SetSize(4, 36)
+    if skinned then HC.Skin.Thumb(thumb) end
     if bar.SetThumbTexture then bar:SetThumbTexture(thumb) end
 
     local content = CreateFrame("Frame", nil, scroll)
@@ -125,10 +136,10 @@ local function createBody(page, build, columns, top)
         height = math.max(1, height or 1)
         scroll:ClearAllPoints()
         scroll:SetPoint("TOPLEFT", 0, contentTop - height)
-        scroll:SetPoint("BOTTOMRIGHT", -16, 8)
+        scroll:SetPoint("BOTTOMRIGHT", scrollRight, 8)
         bar:ClearAllPoints()
-        bar:SetPoint("TOPRIGHT", body, "TOPRIGHT", -8, contentTop - height)
-        bar:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -8, 8)
+        bar:SetPoint("TOPRIGHT", body, "TOPRIGHT", -edge, contentTop - height)
+        bar:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -edge, 8)
         local pinned = CreateFrame("Frame", nil, body)
         pinned:SetPoint("TOPLEFT", body, "TOPLEFT", 0, contentTop)
         pinned:SetSize(width or UI.CONTENT_WIDTH + UI.PAD * 2, height)
@@ -231,6 +242,25 @@ end
 function UI.CloseButton(parent, onClick, size)
     local close = CreateFrame("Button", nil, parent, "BackdropTemplate")
     close:SetSize(size or 30, size or 30)
+    if T.Skin() then
+        -- The painted X has its own frame; it brightens and sinks as you use it.
+        local art = close:CreateTexture(nil, "ARTWORK")
+        art:SetPoint("CENTER")
+        HC.Skin.Part(art, "x", size or 30)
+        local shine = close:CreateTexture(nil, "OVERLAY")
+        shine:SetPoint("CENTER")
+        HC.Skin.Part(shine, "x", size or 30)
+        shine:SetBlendMode("ADD")
+        shine:SetAlpha(0.45)
+        shine:Hide()
+        close:SetScript("OnEnter", function() shine:Show() end)
+        close:SetScript("OnLeave", function() shine:Hide() end)
+        close:SetScript("OnMouseDown", function() art:SetVertexColor(0.72, 0.72, 0.72) end)
+        close:SetScript("OnMouseUp", function() art:SetVertexColor(1, 1, 1) end)
+        close:SetScript("OnClick", onClick)
+        close.art = art
+        return close
+    end
     T.Surface(close, "raised", "edge")
     local strokes = {}
     for _, angle in ipairs({ 0.785, -0.785 }) do
@@ -252,8 +282,8 @@ function UI.CloseButton(parent, onClick, size)
     return close
 end
 
-local function closeButton(parent, frame)
-    return UI.CloseButton(parent, function() frame:Hide() end)
+local function closeButton(parent, frame, size)
+    return UI.CloseButton(parent, function() frame:Hide() end, size)
 end
 
 -- Opens a link the only way WoW allows: selected in a box, ready to copy.
@@ -300,6 +330,14 @@ function Settings:Create()
     local height = math.max(size.height or 0, MIN_HEIGHT)
     -- Settings fill the space between the rail and the scroll bar.
     UI.CONTENT_WIDTH = width - RAIL_WIDTH - UI.PAD * 2 - 22
+    -- A painted window grows by its frame, so pages keep the same room.
+    if HC.Skin then HC.Skin.Latch() end
+    local skin = T.Skin()
+    local grow = skin and HC.Skin.GROW or 0
+    width, height = width + grow, height + grow
+    local headerHeight = skin and HC.Skin.HEADER or HEADER_HEIGHT
+    self.toolRight = skin and -(13 + skin.inset) or -UI.PAD
+    self.toolTop = skin and -61 or -52
 
     local frame = CreateFrame("Frame", HC.FrameName("SettingsFrame"), UIParent, "BackdropTemplate")
     frame:SetSize(width, height)
@@ -308,7 +346,7 @@ function Settings:Create()
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
     frame:EnableMouse(true)
-    T.Surface(frame, "outer", "edge")
+    if not skin then T.Surface(frame, "outer", "edge") end
     local saved = state and state.settingsPoint or { "CENTER", "CENTER", 0, 0 }
     frame:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])
     local function dragFrom(region)
@@ -324,62 +362,65 @@ function Settings:Create()
 
     -- ── Rail: brand, page list, version ──
     local rail = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    rail:SetPoint("TOPLEFT", 1, -1)
-    rail:SetPoint("BOTTOMLEFT", 1, 1)
+    rail:SetPoint("TOPLEFT", skin and 0 or 1, skin and -headerHeight or -1)
+    rail:SetPoint("BOTTOMLEFT", skin and 0 or 1, skin and 0 or 1)
     rail:SetWidth(RAIL_WIDTH)
-    T.Surface(rail, "rail")
-    local railEdge = T.Fill(frame:CreateTexture(nil, "ARTWORK"), "edge")
-    railEdge:SetPoint("TOPLEFT", RAIL_WIDTH + 1, -1)
-    railEdge:SetPoint("BOTTOMLEFT", RAIL_WIDTH + 1, 1)
-    railEdge:SetWidth(1)
+    -- The painted header runs the whole width, with the brand inside it.
+    local header = CreateFrame("Frame", nil, frame)
+    if not skin then
+        T.Surface(rail, "rail")
+        local railEdge = T.Fill(frame:CreateTexture(nil, "ARTWORK"), "edge")
+        railEdge:SetPoint("TOPLEFT", RAIL_WIDTH + 1, -1)
+        railEdge:SetPoint("BOTTOMLEFT", RAIL_WIDTH + 1, 1)
+        railEdge:SetWidth(1)
+    end
 
-    local brand = CreateFrame("Button", nil, rail)
+    local brand = CreateFrame("Button", nil, skin and header or rail)
     brand:SetPoint("TOPLEFT", 0, 0)
-    brand:SetPoint("TOPRIGHT", 0, 0)
-    brand:SetHeight(HEADER_HEIGHT - 20)
+    if skin then brand:SetWidth(skin.title - 12) else brand:SetPoint("TOPRIGHT", 0, 0) end
+    brand:SetHeight(skin and 120 or HEADER_HEIGHT - 20)
     dragFrom(brand)
     local icon = brand:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(40, 40)
-    icon:SetPoint("LEFT", 20, 0)
+    icon:SetSize(skin and 50 or 40, skin and 50 or 40)
+    icon:SetPoint("LEFT", skin and skin.logo or 20, 0)
     icon:SetTexture(HC.spec.icon)
     local title = T.Font(UI.FontString(brand, "GameFontNormalLarge", "text"), 20)
     title:SetPoint("LEFT", icon, "RIGHT", 12, 0)
-    title:SetPoint("RIGHT", -12, 0)
+    title:SetPoint("RIGHT", skin and 0 or -12, 0)
     title:SetJustifyH("LEFT")
     title:SetText(HC.name)
-    local brandRule = T.Fill(rail:CreateTexture(nil, "ARTWORK"), "edge")
-    brandRule:SetPoint("TOPLEFT", 16, -(HEADER_HEIGHT - 20))
-    brandRule:SetPoint("TOPRIGHT", -16, -(HEADER_HEIGHT - 20))
-    brandRule:SetHeight(1)
-
-    local version = UI.FontString(rail, "GameFontDisableSmall", "muted")
-    version:SetPoint("BOTTOMLEFT", 20, 18)
-    version:SetText(tostring(HC.VERSION_TEXT))
-    self.versionText = version
+    if not skin then
+        local brandRule = T.Fill(rail:CreateTexture(nil, "ARTWORK"), "edge")
+        brandRule:SetPoint("TOPLEFT", 16, -(HEADER_HEIGHT - 20))
+        brandRule:SetPoint("TOPRIGHT", -16, -(HEADER_HEIGHT - 20))
+        brandRule:SetHeight(1)
+    end
 
     -- ── Header band: title, description, scale, close, tabs ──
-    local header = CreateFrame("Frame", nil, frame)
     self.header, self.headerWidth = header, width - RAIL_WIDTH - 3
-    header:SetPoint("TOPLEFT", RAIL_WIDTH + 2, -1)
-    header:SetPoint("TOPRIGHT", -1, -1)
-    header:SetHeight(HEADER_HEIGHT)
-    T.Fill(header:CreateTexture(nil, "BACKGROUND"), "header"):SetAllPoints()
-    local shade = T.Icon(header:CreateTexture(nil, "BORDER"), "Fade.tga", "outer")
-    shade:SetPoint("BOTTOMLEFT")
-    shade:SetPoint("BOTTOMRIGHT")
-    shade:SetHeight(HEADER_HEIGHT / 2)
-    if shade.SetTexCoord then shade:SetTexCoord(0, 1, 1, 0) end
-    shade:SetAlpha(0.35)
-    local headerRule = T.Fill(header:CreateTexture(nil, "ARTWORK"), "edge")
-    headerRule:SetPoint("BOTTOMLEFT")
-    headerRule:SetPoint("BOTTOMRIGHT")
-    headerRule:SetHeight(1)
+    if skin then self.headerWidth = width - skin.title - 13 - skin.inset + UI.PAD * 2 end
+    header:SetPoint("TOPLEFT", skin and 0 or RAIL_WIDTH + 2, skin and 0 or -1)
+    header:SetPoint("TOPRIGHT", skin and 0 or -1, skin and 0 or -1)
+    header:SetHeight(headerHeight)
+    if not skin then
+        T.Fill(header:CreateTexture(nil, "BACKGROUND"), "header"):SetAllPoints()
+        local shade = T.Icon(header:CreateTexture(nil, "BORDER"), "Fade.tga", "outer")
+        shade:SetPoint("BOTTOMLEFT")
+        shade:SetPoint("BOTTOMRIGHT")
+        shade:SetHeight(HEADER_HEIGHT / 2)
+        if shade.SetTexCoord then shade:SetTexCoord(0, 1, 1, 0) end
+        shade:SetAlpha(0.35)
+        local headerRule = T.Fill(header:CreateTexture(nil, "ARTWORK"), "edge")
+        headerRule:SetPoint("BOTTOMLEFT")
+        headerRule:SetPoint("BOTTOMRIGHT")
+        headerRule:SetHeight(1)
+    end
     dragFrom(header)
 
     local pageTitle = T.Font(UI.FontString(header, "GameFontNormalLarge", "text"), 26)
-    pageTitle:SetPoint("TOPLEFT", UI.PAD + 4, -20)
+    pageTitle:SetPoint("TOPLEFT", skin and skin.title or UI.PAD + 4, skin and -28 or -20)
     local pageDescription = UI.FontString(header, "GameFontHighlightSmall", "muted")
-    pageDescription:SetPoint("TOPLEFT", pageTitle, "BOTTOMLEFT", 1, -8)
+    pageDescription:SetPoint("TOPLEFT", pageTitle, "BOTTOMLEFT", 1, skin and -4 or -8)
     pageDescription:SetJustifyH("LEFT")
     if pageDescription.SetWordWrap then pageDescription:SetWordWrap(false) end
     self.pageTitle, self.pageDescription = pageTitle, pageDescription
@@ -399,8 +440,8 @@ function Settings:Create()
     tag:Hide()
     self.profileTag = tag
 
-    local close = closeButton(header, frame)
-    close:SetPoint("TOPRIGHT", -14, -14)
+    local close = closeButton(header, frame, skin and 32)
+    close:SetPoint("TOPRIGHT", skin and -(12 + skin.inset) or -14, skin and -22 or -14)
 
     -- Window scale: a small slider, saved with the window position.
     local scaleValue = UI.FontString(header, "GameFontHighlightSmall", "text")
@@ -421,6 +462,15 @@ function Settings:Create()
     scaleTrack:SetHeight(3)
     local scaleThumb = T.Icon(scale:CreateTexture(nil, "OVERLAY"), "Circle.tga", "accent")
     scaleThumb:SetSize(12, 12)
+    if skin then
+        T.Fill(scaleTrack, "field")
+        scaleTrack:SetHeight(4)
+        local groove = T.Fill(scale:CreateTexture(nil, "BACKGROUND", nil, -1), "menuEdge")
+        groove:SetPoint("TOPLEFT", scaleTrack, -1, 1)
+        groove:SetPoint("BOTTOMRIGHT", scaleTrack, 1, -1)
+        scaleThumb:SetVertexColor(1, 1, 1)
+        HC.Skin.Part(scaleThumb, "knob", 20)
+    end
     if scale.SetThumbTexture then scale:SetThumbTexture(scaleThumb) end
     local scaleLabel = UI.FontString(header, "GameFontHighlightSmall", "muted")
     scaleLabel:SetPoint("RIGHT", scale, "LEFT", -10, 0)
@@ -429,7 +479,7 @@ function Settings:Create()
     -- A page's own action (spec.headerAction), such as opening a live
     -- preview, on the right of the header under the window controls.
     local action = UI.Button(header, 170, 24)
-    action:SetPoint("TOPRIGHT", header, "TOPRIGHT", -UI.PAD, -52)
+    action:SetPoint("TOPRIGHT", header, "TOPRIGHT", self.toolRight, self.toolTop)
     action:Hide()
     action:SetScript("OnClick", function(self)
         local spec = self.hcSpec
@@ -452,29 +502,42 @@ function Settings:Create()
 
     self.tabButtons = {}
     local tabBar = CreateFrame("Frame", nil, header)
-    tabBar:SetPoint("BOTTOMLEFT", UI.PAD, 0)
-    tabBar:SetPoint("BOTTOMRIGHT", -UI.PAD, 0)
+    local lift = skin and HC.Skin.TAB_LIFT or 0
+    tabBar:SetPoint("BOTTOMLEFT", skin and skin.title - 5 or UI.PAD, lift)
+    tabBar:SetPoint("BOTTOMRIGHT", skin and self.toolRight or -UI.PAD, lift)
     tabBar:SetHeight(32)
     self.tabBar = tabBar
 
     -- ── Footer: support links, close; Reload UI only when one is needed ──
     local footer = CreateFrame("Frame", nil, frame)
-    footer:SetPoint("BOTTOMLEFT", RAIL_WIDTH + 2, 1)
-    footer:SetPoint("BOTTOMRIGHT", -1, 1)
+    footer:SetPoint("BOTTOMLEFT", skin and RAIL_WIDTH or RAIL_WIDTH + 2, skin and 0 or 1)
+    footer:SetPoint("BOTTOMRIGHT", skin and 0 or -1, skin and 0 or 1)
     footer:SetHeight(FOOTER_HEIGHT)
-    T.Fill(footer:CreateTexture(nil, "BACKGROUND"), "rail"):SetAllPoints()
+    if not skin then T.Fill(footer:CreateTexture(nil, "BACKGROUND"), "rail"):SetAllPoints() end
     local footerRule = T.Fill(footer:CreateTexture(nil, "ARTWORK"), "edge")
     footerRule:SetPoint("TOPLEFT")
     footerRule:SetPoint("TOPRIGHT")
     footerRule:SetHeight(1)
-    local reload = UI.Button(footer, 150, 30)
-    reload:SetPoint("LEFT", UI.PAD, 0)
+    -- The version sits under the page list, or in the footer when that
+    -- corner is painted.
+    local version = UI.FontString(skin and footer or rail, "GameFontDisableSmall", "muted")
+    if skin then version:SetPoint("LEFT", UI.PAD, 2) else version:SetPoint("BOTTOMLEFT", 20, 18) end
+    version:SetText(tostring(HC.VERSION_TEXT))
+    self.versionText = version
+    local themeSelect = self:CreateThemeSelect(footer, skin and 112 or UI.PAD, skin and 2 or 0)
+    self.themeSelect = themeSelect
+    local reload = UI.Button(footer, themeSelect and 110 or 150, 30)
+    if themeSelect then
+        reload:SetPoint("LEFT", themeSelect, "RIGHT", 14, 0)
+    else
+        reload:SetPoint("LEFT", UI.PAD, skin and 2 or 0)
+    end
     reload:SetText("Reload UI")
     UI.AttachHint(reload, "Reload UI", function() return Settings.reloadReason or "Reload the interface, as /reload does." end)
     reload:SetScript("OnClick", function() if ReloadUI then ReloadUI() end end)
     reload:SetShown(self.reloadReason ~= nil)
     local done = UI.Button(footer, 150, 30)
-    done:SetPoint("RIGHT", -UI.PAD, 0)
+    done:SetPoint("RIGHT", skin and -63 or -UI.PAD, skin and 2 or 0)
     done:SetText("Close")
     done:SetScript("OnClick", function() frame:Hide() end)
     self.linkButtons = {}
@@ -495,27 +558,36 @@ function Settings:Create()
     local host = CreateFrame("Frame", nil, frame)
     host:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, 0)
     host:SetPoint("BOTTOMRIGHT", footer, "TOPRIGHT", 0, 0)
-    T.Fill(host:CreateTexture(nil, "BACKGROUND"), "content"):SetAllPoints()
-    -- A faint watermark of the addon's logo gives the page some depth.
-    local watermark = host:CreateTexture(nil, "BORDER")
-    watermark:SetTexture(HC.spec.icon)
-    watermark:SetSize(320, 320)
-    watermark:SetPoint("CENTER", 0, 0)
-    if watermark.SetDesaturated then watermark:SetDesaturated(true) end
-    watermark:SetAlpha(0.035)
+    if skin then
+        host:ClearAllPoints()
+        host:SetPoint("TOPLEFT", RAIL_WIDTH, -headerHeight)
+        host:SetPoint("BOTTOMRIGHT", footer, "TOPRIGHT", 0, 0)
+        HC.Skin.Window({ window = frame, header = header, rail = rail, footer = footer }, width, height)
+    else
+        T.Fill(host:CreateTexture(nil, "BACKGROUND"), "content"):SetAllPoints()
+        -- A faint watermark of the addon's logo gives the page some depth.
+        local watermark = host:CreateTexture(nil, "BORDER")
+        watermark:SetTexture(HC.spec.icon)
+        watermark:SetSize(320, 320)
+        watermark:SetPoint("CENTER", 0, 0)
+        if watermark.SetDesaturated then watermark:SetDesaturated(true) end
+        watermark:SetAlpha(0.035)
+    end
 
     self.window, self.host, self.rail, self.header = frame, host, rail, header
     self.order = self:Ordered()
 
     -- Finish the rail before building any page: a page that fails must not
     -- leave the window without navigation.
-    local railY, previous = -(HEADER_HEIGHT - 4), nil
+    local railY, previous = skin and -6 or -(HEADER_HEIGHT - 4), nil
+    -- Names keep clear of the painted frame and its leaves.
+    local railInset = skin and 32 or 20
     self.dividers = {}
     for _, spec in ipairs(self.order) do
         if spec.group ~= previous then
             if previous then
                 local divider = T.Fill(rail:CreateTexture(nil, "ARTWORK"), "edge")
-                divider:SetPoint("TOPLEFT", 20, railY - 6)
+                divider:SetPoint("TOPLEFT", railInset, railY - 6)
                 divider:SetPoint("TOPRIGHT", -20, railY - 6)
                 divider:SetHeight(1)
                 self.dividers[#self.dividers + 1] = divider
@@ -524,7 +596,7 @@ function Settings:Create()
             for _, group in ipairs(GROUPS) do
                 if group.key == spec.group then
                     local heading = UI.FontString(rail, "GameFontNormalSmall", "accent")
-                    heading:SetPoint("TOPLEFT", 20, railY - 6)
+                    heading:SetPoint("TOPLEFT", railInset, railY - 6)
                     heading:SetText(group.heading)
                 end
             end
@@ -535,10 +607,15 @@ function Settings:Create()
         button:SetSize(RAIL_WIDTH, 32)
         button:SetPoint("TOPLEFT", 0, railY)
         button.Text = UI.FontString(button)
-        button.Text:SetPoint("LEFT", 26, 0)
+        button.Text:SetPoint("LEFT", railInset + 6, 0)
         button.Text:SetText(spec.title or spec.name)
         button.hover = T.Fill(button:CreateTexture(nil, "BACKGROUND"), "stripe")
         button.hover:SetAllPoints()
+        if skin then
+            button.hover:ClearAllPoints()
+            button.hover:SetPoint("TOPLEFT", 24, -2)
+            button.hover:SetPoint("BOTTOMRIGHT", -14, 2)
+        end
         button.hover:Hide()
         button.activeBg = T.Fill(button:CreateTexture(nil, "BACKGROUND"), "raised")
         button.activeBg:SetAllPoints()
@@ -546,6 +623,11 @@ function Settings:Create()
         button.activeBar:SetPoint("TOPLEFT")
         button.activeBar:SetPoint("BOTTOMLEFT")
         button.activeBar:SetWidth(3)
+        if skin then
+            -- A light behind the frame marks the page instead (Skin.Light).
+            button.activeBg:SetAlpha(0)
+            button.activeBar:SetAlpha(0)
+        end
         button:SetScript("OnEnter", function(self) self.hover:Show() end)
         button:SetScript("OnLeave", function(self) self.hover:Hide() end)
         local name = spec.name
@@ -647,6 +729,7 @@ function Settings:RefreshTabs(page)
             button.line:SetPoint("BOTTOMLEFT", 4, 0)
             button.line:SetPoint("BOTTOMRIGHT", -4, 0)
             button.line:SetHeight(2)
+            if T.Skin() then button.line:SetAlpha(0) end
             button:SetScript("OnEnter", function(self)
                 if not self.active then T.Text(self.Text, "text") end
             end)
@@ -664,6 +747,7 @@ function Settings:RefreshTabs(page)
         x = x + width + 6
         button.active = name == page.selectedTab
         button.line:SetShown(button.active)
+        if button.active and T.Skin() then HC.Skin.Light(HC.Skin.tabLight, button) end
         T.Text(button.Text, button.active and "text" or "muted")
         local pageName, tabName = page.name, name
         button:SetScript("OnClick", function() Settings:Show(pageName, tabName) end)
@@ -721,6 +805,7 @@ function Settings:Select(name, tab)
             button.activeBar:SetShown(active)
             button.activeBg:SetShown(active)
             T.Text(button.Text, active and "text" or "muted")
+            if active and T.Skin() then HC.Skin.Light(HC.Skin.menuLight, button) end
         end
     end
     local page = self.pages[name]
@@ -893,8 +978,10 @@ end
 
 function Settings:CreateSearch(header)
     local box = CreateFrame("EditBox", nil, header, "BackdropTemplate")
-    box:SetSize(self.SEARCH_WIDTH, 24)
-    box:SetPoint("TOPRIGHT", header, "TOPRIGHT", -UI.PAD, -52)
+    local skin = T.Skin()
+    -- Wide corner art leaves the box a little less room.
+    box:SetSize(skin and skin.inset > 100 and 196 or self.SEARCH_WIDTH, skin and 26 or 24)
+    box:SetPoint("TOPRIGHT", header, "TOPRIGHT", self.toolRight, self.toolTop)
     box:SetAutoFocus(false)
     box:SetFontObject(ChatFontNormal)
     box:SetTextInsets(8, 8, 0, 0)
@@ -970,19 +1057,20 @@ function Settings:UpdateSearch()
     results.matches = matches
     if text:match("^%s*$") then results:Hide(); return end
     local width = math.max(self.SEARCH_WIDTH, 300)
+    local inset = UI.MenuInset()
     for index, match in ipairs(matches) do
         local row = resultRow(results, index)
         row.match = match
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", 5, -5 - (index - 1) * 24)
-        row:SetSize(width - 10, 24)
+        row:SetPoint("TOPLEFT", inset, -inset - (index - 1) * 24)
+        row:SetSize(width - inset * 2, 24)
         row.label:SetText(match.text)
         row:SetBackdropColor(T.Unpack("transparent"))
         row:Show()
     end
     for index = #matches + 1, #results.rows do results.rows[index]:Hide() end
     results.empty:SetShown(#matches == 0)
-    results:SetSize(width, math.max(1, #matches) * 24 + 10)
+    results:SetSize(width, math.max(1, #matches) * 24 + inset * 2)
     self.searchDismiss:Show()
     results:Show()
 end
@@ -1025,7 +1113,7 @@ function Settings:LayoutHeaderTools()
         if searchShown then
             action:SetPoint("RIGHT", box, "LEFT", -12, 0)
         else
-            action:SetPoint("TOPRIGHT", header, "TOPRIGHT", -UI.PAD, -52)
+            action:SetPoint("TOPRIGHT", header, "TOPRIGHT", self.toolRight, self.toolTop)
         end
         if actionShown then reserved = reserved + action:GetWidth() + 12 end
     end
@@ -1087,6 +1175,39 @@ end
 function Settings:RequestReload(reason)
     self.reloadReason = reason or "Some changes take effect after a reload."
     if self.reloadButton then self.reloadButton:Show() end
+end
+
+-- Takes the button away again when the choice behind it is undone, unless
+-- something else has asked for a reload since.
+function Settings:CancelReload(reason)
+    if self.reloadReason ~= reason then return end
+    self.reloadReason = nil
+    if self.reloadButton then self.reloadButton:Hide() end
+end
+
+-- The Theme dropdown, for addons that offer painted themes (spec.skins).
+function Settings:CreateThemeSelect(footer, x, y)
+    local Skin = HC.Skin
+    if not (Skin and Skin.Offered()) then return end
+    local label = UI.FontString(footer, "GameFontHighlightSmall", "muted")
+    label:SetPoint("LEFT", x, y)
+    label:SetText("Theme")
+    local button = UI.SelectButton(footer, 146, 28)
+    button:SetPoint("LEFT", label, "RIGHT", 10, 0)
+    button.hcMenuUp = true
+    local function refresh() button:SetText(Skin.Label(Skin.Chosen())) end
+    UI.SelectMenu(button, function()
+        local labels = {}
+        for index, key in ipairs(Skin.ORDER) do labels[index] = Skin.Label(key) end
+        return Skin.ORDER, labels
+    end, Skin.Chosen, function(key)
+        Skin.Choose(key)
+        refresh()
+    end)
+    UI.AttachHint(button, "Theme", "How " .. HC.name .. "'s windows look.")
+    refresh()
+    self.themeSelect = button
+    return button
 end
 
 function Settings:IsShown()

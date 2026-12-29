@@ -129,6 +129,16 @@ class StageTargetsTests(unittest.TestCase):
         self.assertEqual(self.version(self.bianca["forever"], "forever"), "1.2.0-dev2")
         self.assertFalse((self.bianca["retail"] / "Demo").exists())
 
+    def test_mythic_only_leaves_the_other_computers_alone(self):
+        for root in (*self.bianca.values(), self.mac):
+            shutil.copytree(self.source, root / "Demo")
+        out = self.stage("--mythic-only")
+        self.assertEqual(out.count("Staged Demo 1.2.0-dev1 on Mythic"), 2)
+        self.assertNotIn("Bianca", out)
+        self.assertNotIn("MacBook", out)
+        for client, root in (*self.bianca.items(), ("forever", self.mac)):
+            self.assertEqual(self.version(root, client), "1.2.0")
+
     def test_the_macbook_gets_forever_only_and_leaves_nothing_behind(self):
         for number in (1, 2):
             self.assertIn(f"1.2.0-dev{number} on MacBook forever", self.stage())

@@ -1,0 +1,427 @@
+local addonName, ns = ...
+local HC = ns.HammerCore
+local T = HC.Theme
+
+-- Painted window themes.  An addon opts in with
+--     skins = { default = "stable" }
+-- in its spec, and tools/sync.py then vendors the art into
+-- Libs/HammerCore/Skins.  An addon that doesn't opt in never reaches any of
+-- this: Theme.Skin() is nil and every control draws as it always has.
+--
+-- src/SkinArt.lua holds the measurements, written by tools/build_skins.py
+-- along with the textures.  Sizes are in window units and art keeps its own
+-- proportions: a bigger window shows more plain board, mirrored so the joins
+-- don't show.  Ends and corners are never stretched.
+
+local Skin = {}
+HC.Skin = Skin
+
+Skin.PLAIN = "plain"
+Skin.ORDER = { "plain", "stable", "ivy", "forge", "crypt", "tusk", "castle", "moonwell" }
+-- The window the art was laid out for, and how much bigger a painted window
+-- is than a plain one, so the pages inside keep the same space.
+Skin.WIDTH, Skin.HEIGHT, Skin.HEADER, Skin.RAIL = 1016, 736, 128, 214
+Skin.GROW, Skin.EDGE = 16, 16
+local BODY = Skin.HEIGHT - Skin.HEADER
+local BOARD_W, BOARD_H = 166, 400
+local SHEET = 512
+
+-- ── Choosing one ───────────────────────────────────────────────────────────
+
+function Skin.Offered()
+    return HC.spec and type(HC.spec.skins) == "table" and HC.SkinArt ~= nil or false
+end
+
+function Skin.Label(key)
+    if key == Skin.PLAIN then return "Plain" end
+    return HC.SkinArt[key] and HC.SkinArt[key].name or key
+end
+
+-- The saved choice, or the addon's default.
+function Skin.Chosen()
+    if not Skin.Offered() then return Skin.PLAIN end
+    local state = HC.State and HC.State()
+    local key = state and state.skin or HC.spec.skins.default
+    if key ~= Skin.PLAIN and not HC.SkinArt[key] then key = HC.spec.skins.default end
+    return HC.SkinArt[key] and key or Skin.PLAIN
+end
+
+-- The window latches its theme as it's built, because everything on it is
+-- drawn once.  A new choice waits for the reload.
+function Skin.Latch()
+    Skin.latched = Skin.Chosen()
+end
+
+function Skin.Key()
+    return Skin.latched or Skin.Chosen()
+end
+
+function Skin.Choose(key)
+    HC.State().skin = key
+    if key ~= Skin.Key() then
+        HC.Settings:RequestReload("The new theme shows after a reload.")
+    else
+        HC.Settings:CancelReload("The new theme shows after a reload.")
+    end
+end
+
+-- Colours for a painted theme: sampled from its art where they sit on it, and
+-- the plain theme's for everything else.  Quiet text is lifted a little,
+-- since painted boards are never one flat shade.
+local function colours(art)
+    local c, plain = art.colours, T.registry.modern.colours
+    local function shade(role, by, alpha)
+        local v = c[role]
+        return { math.min(1, v[1] * by), math.min(1, v[2] * by), math.min(1, v[3] * by), alpha or 1 }
+    end
+    return setmetatable({
+        outer = shade("content", 0.7, 0.98), rail = shade("rail", 1), content = shade("content", 1),
+        header = shade("content", 1.1), raised = shade("raised", 1), field = shade("field", 1),
+        menu = shade("raised", 1), hover = shade("raised", 1.7), edge = shade("edge", 1),
+        menuEdge = shade("lit", 0.8), menuActive = shade("lit", 1, 0.22), stripe = shade("lit", 1, 0.05),
+        muted = { 0.70, 0.67, 0.63, 1 }, section = { 0.76, 0.72, 0.66, 1 },
+    }, { __index = plain })
+end
+
+local themes = {}
+function Skin.Theme()
+    local key = Skin.Key()
+    if key == Skin.PLAIN then return nil end
+    if not themes[key] then
+        local art = HC.SkinArt[key]
+        themes[key] = { label = art.name, available = true, colours = colours(art), art = art, key = key }
+    end
+    return themes[key], key
+end
+
+function Skin.Media(name, shared)
+    return "Interface\\AddOns\\" .. tostring(addonName) .. "\\Libs\\HammerCore\\Skins\\"
+        .. (shared and "" or Skin.Key() .. "\\") .. name
+end
+
+-- ── Pieces ─────────────────────────────────────────────────────────────────
+
+local function smooth(texture)
+    -- Without these, neighbouring pieces round to different pixels and leave
+    -- hairlines at some UI scales.
+    if texture.SetSnapToPixelGrid then texture:SetSnapToPixelGrid(false) end
+    if texture.SetTexelSnappingBias then texture:SetTexelSnappingBias(0) end
+    return texture
+end
+
+local function piece(frame, layer, level, file, shared)
+    local texture = smooth(frame:CreateTexture(nil, layer, nil, level))
+    texture:SetTexture(Skin.Media(file, shared))
+    return texture
+end
+
+local function place(texture, frame, x, y, w, h, u0, u1, v0, v1)
+    texture:ClearAllPoints()
+    texture:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -y)
+    texture:SetSize(w, h)
+    texture:SetTexCoord(u0, u1, v0, v1)
+    texture:Show()
+    return texture
+end
+
+-- Fills an area with the theme's plain board, flipping every other tile.
+local function board(frame, pool, layer, level, x, y, w, h)
+    local count = 0
+    for row = 0, math.ceil(h / BOARD_H) - 1 do
+        for column = 0, math.ceil(w / BOARD_W) - 1 do
+            count = count + 1
+            local tile = pool[count] or piece(frame, layer, level, "Board.blp")
+            pool[count] = tile
+            local tw, th = math.min(BOARD_W, w - column * BOARD_W), math.min(BOARD_H, h - row * BOARD_H)
+            local u, v = tw / BOARD_W, th / BOARD_H
+            local u0, u1, v0, v1 = 0, u, 0, v
+            if column % 2 == 1 then u0, u1 = 1, 1 - u end
+            if row % 2 == 1 then v0, v1 = 1, 1 - v end
+            place(tile, frame, x + column * BOARD_W, y + row * BOARD_H, tw, th, u0, u1, v0, v1)
+        end
+    end
+    for index = count + 1, #pool do pool[index]:Hide() end
+end
+
+-- ── Panels, buttons and fields ─────────────────────────────────────────────
+
+-- The painted part for each background role, its natural height and the most
+-- it may grow before the middle takes over.
+local PARTS = {
+    card = { height = 64, most = 1 }, cardsel = { height = 64, most = 1 },
+    button = { height = 30, most = 1.3 }, field = { height = 30, most = 1.3 },
+}
+local ROLE = { field = "field", rail = "field", outer = "window" }
+
+local function slices(frame, name, level)
+    local set = { name = name }
+    for index = 1, 9 do
+        -- The centre goes underneath, so a panel's own scene or stripes sit on it.
+        set[index] = piece(frame, "BACKGROUND", level, "Controls.blp")
+    end
+    return set
+end
+
+-- Lays the nine pieces out for the frame's size.  A frame shorter than the
+-- part shrinks the whole part; a narrow one loses plain middle, then the
+-- inside of its corners.
+local function layout(frame, set, hollow)
+    local w, h = frame:GetWidth() or 0, frame:GetHeight() or 0
+    if w < 2 or h < 2 then return end
+    local art = T.Skin()
+    local rect, part = art.parts[set.name], PARTS[set.name]
+    local px, py, pw, ph = rect[1], rect[2], rect[3], rect[4]
+    local unit = ph / part.height
+    local k = math.min(part.most, h / part.height)
+    local whole = h <= part.height * part.most + 0.01
+    local cx = whole and pw * 0.32 / unit * k or ph * 0.36 / unit * k
+    cx = math.min(cx, w / 2)
+    local cy = math.min(ph * 0.36 / unit * k, h / 2)
+    local tx, ty = cx * unit / k, cy * unit / k
+    local xs = { 0, cx, w - cx, w }
+    local ys = { 0, cy, h - cy, h }
+    local us = { px, px + tx, px + pw - tx, px + pw }
+    local vs = { py, py + ty, py + ph - ty, py + ph }
+    for row = 1, 3 do
+        for column = 1, 3 do
+            local texture = set[(row - 1) * 3 + column]
+            local tw, th = xs[column + 1] - xs[column], ys[row + 1] - ys[row]
+            if tw <= 0.01 or th <= 0.01 or (hollow and row == 2 and column == 2) then
+                texture:Hide()
+            else
+                place(texture, frame, xs[column], ys[row], tw, th, us[column] / SHEET, us[column + 1] / SHEET,
+                    vs[row] / SHEET, vs[row + 1] / SHEET)
+            end
+        end
+    end
+end
+
+local function each(set, fn)
+    for index = 1, 9 do fn(set[index]) end
+end
+
+local function refresh(frame)
+    local look = frame.hcSkin
+    if look.board then
+        board(frame, look.board, "BACKGROUND", -8, 3, 3, math.max(1, (frame:GetWidth() or 0) - 6),
+            math.max(1, (frame:GetHeight() or 0) - 6))
+    end
+    layout(frame, look.base, look.board ~= nil)
+    if look.lit then layout(frame, look.lit) end
+end
+
+-- Which role a colour came from.  Controls set their state by passing a role's
+-- colour, so the painted version reads the state back from it.
+local function roleOf(r, g, b, a, ...)
+    local palette = T.Active().colours
+    for index = 1, select("#", ...) do
+        local role = select(index, ...)
+        local c = palette[role]
+        if c and c[1] == r and c[2] == g and c[3] == b and (a == nil or c[4] == a) then return role end
+    end
+end
+
+local function paint(frame)
+    local look = frame.hcSkin
+    local selected = look.border == "accent" or look.border == "selected"
+    local hovered = not selected and (look.border == "menuEdge" and look.role ~= "menu"
+        or look.fill == "hover" or look.fill == "menuActive")
+    if selected and not look.lit then
+        look.lit = slices(frame, "cardsel", -6)
+        each(look.lit, function(t) t:SetAlpha(0.72) end)
+        layout(frame, look.lit)
+    end
+    if look.lit then
+        each(look.lit, function(t) t:SetVertexColor(1, 1, 1, selected and 1 or 0) end)
+    end
+    if hovered and not look.glow then
+        look.glow = frame:CreateTexture(nil, "BACKGROUND", nil, -5)
+        look.glow:SetPoint("TOPLEFT", 3, -3)
+        look.glow:SetPoint("BOTTOMRIGHT", -3, 3)
+        look.glow:SetBlendMode("ADD")
+        local glow = T.Skin().glow
+        look.glow:SetColorTexture(glow[1], glow[2], glow[3], 0.13)
+    end
+    if look.glow then look.glow:SetShown(hovered) end
+    local dim = look.pressed and 0.72 or 1
+    local red = look.border == "danger"
+    each(look.base, function(t) t:SetVertexColor(dim, dim * (red and 0.58 or 1), dim * (red and 0.52 or 1)) end)
+end
+
+-- Draws a bordered panel for its background role; `part` overrides the choice.
+function Skin.Surface(frame, background, border, part)
+    part = part or ROLE[background] or "card"
+    local framed = part == "window" and "card" or part
+    local look = frame.hcSkin
+    if not look then
+        look = {}
+        frame.hcSkin = look
+        if frame.SetBackdrop then frame:SetBackdrop(nil) end
+        look.base = slices(frame, framed, -7)
+        frame:HookScript("OnSizeChanged", refresh)
+        frame:HookScript("OnShow", refresh)
+        frame.SetBackdropColor = function(self, r, g, b, a)
+            look.fill = roleOf(r, g, b, a, "hover", "menuActive")
+            paint(self)
+        end
+        frame.SetBackdropBorderColor = function(self, r, g, b, a)
+            look.border = roleOf(r, g, b, a, "danger", "accent", "selected", "menuEdge")
+            paint(self)
+        end
+    end
+    look.base.name = framed
+    look.board = part == "window" and (look.board or {}) or nil
+    look.role, look.fill, look.border = background, nil, border
+    refresh(frame)
+    paint(frame)
+    return frame
+end
+
+-- A button that sinks while it's held.
+function Skin.Pressable(button)
+    if not button.hcSkin then return end
+    button:HookScript("OnMouseDown", function(self)
+        if self.enabled == false then return end
+        self.hcSkin.pressed = true
+        paint(self)
+    end)
+    local function release(self)
+        self.hcSkin.pressed = nil
+        paint(self)
+    end
+    button:HookScript("OnMouseUp", release)
+    button:HookScript("OnHide", release)
+end
+
+-- One of the small whole parts: the X or a round knob.
+function Skin.Part(texture, name, height)
+    local rect = T.Skin().parts[name]
+    texture:SetTexture(Skin.Media("Controls.blp"))
+    texture:SetTexCoord(rect[1] / SHEET, (rect[1] + rect[3]) / SHEET, rect[2] / SHEET, (rect[2] + rect[4]) / SHEET)
+    texture:SetSize(height * rect[3] / rect[4], height)
+    return texture
+end
+
+-- A scroll thumb: a short length of the window's bottom frame, stood upright.
+function Skin.Thumb(texture)
+    texture:SetTexture(Skin.Media("Bar.blp"))
+    local u0, u1 = 0.30, 0.30 + 168 / 512
+    texture:SetTexCoord(u0, 1, u1, 1, u0, 0.3, u1, 0.3)
+    texture:SetSize(8, 48)
+    return texture
+end
+
+-- ── The window ─────────────────────────────────────────────────────────────
+
+local function lightColour(art, by)
+    local g, c = art.glow, art.colours.rail
+    return g[1] * by + c[1], g[2] * by + c[2], g[3] * by + c[3]
+end
+
+-- The header band across the whole window: its left and right halves, with
+-- mirrored board between them in a wider window.
+local function header(frame, width)
+    local mid, spare = Skin.WIDTH / 2, width - Skin.WIDTH
+    local function band(file, layer, level, y, h, sheetH, pixels)
+        local v = pixels / sheetH
+        local u = function(x) return x * 2 / 2048 end
+        place(piece(frame, layer, level, file), frame, 0, y, mid, h, u(0), u(mid), 0, v)
+        place(piece(frame, layer, level, file), frame, width - mid, y, mid, h, u(mid), u(Skin.WIDTH), 0, v)
+        if spare > 0 then
+            local pairs = math.ceil(spare / 300)
+            local s = spare / pairs / 2
+            for index = 0, pairs - 1 do
+                local x = mid + index * s * 2
+                place(piece(frame, layer, level, file), frame, x, y, s, h, u(mid), u(mid - s), 0, v)
+                place(piece(frame, layer, level, file), frame, x + s, y, s, h, u(mid - s), u(mid), 0, v)
+            end
+        end
+    end
+    band("Header.blp", "BACKGROUND", -8, 0, Skin.HEADER, 256, 256)
+    -- The lower frame again, cut out, so a light can shine from behind it.
+    band("HeaderFrame.blp", "BORDER", 2, Skin.HEADER / 2, Skin.HEADER / 2, 128, 128)
+end
+
+-- Side art hangs to the bottom of the window; a taller one mirrors the plain
+-- top of it upwards.
+local function upright(frame, file, layer, level, x, w, h)
+    local spare = h - BODY
+    if spare > 0 then
+        place(piece(frame, layer, level, file), frame, x, 0, w, spare, 0, 1, spare / BODY, 0)
+    end
+    place(piece(frame, layer, level, file), frame, x, math.max(0, spare), w, math.min(h, BODY), 0, 1,
+        math.max(0, -spare) / BODY, 1)
+end
+
+-- frames = { window, header, rail, host, footer }; sizes are the window's own.
+function Skin.Window(frames, width, height)
+    local art = T.Skin()
+    local tall = height - Skin.HEADER
+    header(frames.header, width)
+    upright(frames.rail, "Rail.blp", "BACKGROUND", -8, 0, Skin.RAIL, tall)
+    upright(frames.rail, "RailFrame.blp", "BORDER", 2, 0, Skin.RAIL / 8, tall)
+
+    local back = CreateFrame("Frame", nil, frames.window)
+    back:SetPoint("TOPLEFT", Skin.RAIL, -Skin.HEADER)
+    back:SetPoint("BOTTOMRIGHT", 0, 0)
+    back:SetFrameLevel(frames.window:GetFrameLevel())
+    board(back, {}, "BACKGROUND", -8, 0, 0, width - Skin.RAIL, tall)
+    -- The footer is the same board in shade.
+    local shade = back:CreateTexture(nil, "BACKGROUND", nil, -7)
+    shade:SetColorTexture(0, 0, 0, 0.28)
+    shade:SetPoint("BOTTOMLEFT")
+    shade:SetPoint("BOTTOMRIGHT")
+    shade:SetHeight(frames.footer:GetHeight())
+
+    -- Strands, the right and bottom frame and the header's shadow lie over the
+    -- pages.  They never take the mouse.
+    local front = CreateFrame("Frame", nil, frames.window)
+    front:SetPoint("TOPLEFT", 0, -Skin.HEADER)
+    front:SetPoint("BOTTOMRIGHT", 0, 0)
+    front:SetFrameLevel(frames.window:GetFrameLevel() + 90)
+    front:EnableMouse(false)
+    local shadow = T.Icon(front:CreateTexture(nil, "BACKGROUND"), "Fade.tga")
+    shadow:SetVertexColor(0, 0, 0, 0.45)
+    shadow:SetPoint("TOPLEFT")
+    shadow:SetPoint("TOPRIGHT")
+    shadow:SetHeight(9)
+    local x, flip = width - 60, false
+    while x > Skin.RAIL do
+        local w = math.min(art.bar, x - Skin.RAIL)
+        local u = w / art.bar
+        place(piece(front, "BORDER", 0, "Bar.blp"), front, x - w, tall - 16, w, 16,
+            flip and u or 1 - u, flip and 0 or 1, 0, 1)
+        x, flip = x - w, not flip
+    end
+    upright(front, "Edge.blp", "ARTWORK", 0, width - 60, 60, tall)
+    local hang = math.min(art.hang, tall)
+    place(piece(front, "OVERLAY", 0, "Strands.blp"), front, 0, 0, 40, hang, 0, 0.5, 0, hang / art.hang)
+    place(piece(front, "OVERLAY", 0, "Strands.blp"), front, width - 40, 0, 40, hang, 0.5, 1, 0, hang / art.hang)
+
+    local function light(frame, file, w, h)
+        local texture = piece(frame, "BORDER", 1, file, true)
+        texture:SetBlendMode("ADD")
+        texture:SetVertexColor(lightColour(art, art.amount))
+        texture:SetSize(w, h)
+        texture:Hide()
+        return texture
+    end
+    Skin.tabLight = light(frames.header, "TabGlow.tga", 150, 62)
+    Skin.menuLight = light(frames.rail, "MenuGlow.tga", 200, 68)
+    Skin.front, Skin.back = front, back
+end
+
+-- Moves the light to the selected tab or menu entry.
+function Skin.Light(texture, button)
+    if not texture then return end
+    texture:ClearAllPoints()
+    if not button then texture:Hide(); return end
+    if texture == Skin.tabLight then
+        texture:SetPoint("BOTTOM", button, "BOTTOM", 0, -Skin.TAB_LIFT)
+    else
+        texture:SetPoint("LEFT", button, "LEFT", 0, 0)
+    end
+    texture:Show()
+end
+-- How far the tabs stand off the bottom of the header, clear of its frame.
+Skin.TAB_LIFT = 18

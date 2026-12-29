@@ -212,9 +212,9 @@ local function drawOutline(button, style, skin)
     elseif plain then
         if button.SetBackdrop then button:SetBackdrop(nil) end
     elseif style == "NONE" then
-        Theme.Surface(button, "field")
+        Theme.Surface(button, "field", nil, "flat")
     else
-        Theme.Surface(button, "field", "edge")
+        Theme.Surface(button, "field", "edge", "flat")
     end
     local inset = plain and 0 or OUTLINE_INSET[style]
     for _, icon in pairs({ button.icon, skin and skin.extra }) do

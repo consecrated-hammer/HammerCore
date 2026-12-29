@@ -391,14 +391,32 @@ by background role, used for bordered panels. `UI.Button`,
 `UI.CheckButton` and `UI.Slider` switch to Blizzard templates and art under
 Classic. Everything else follows from the colour roles.
 
+### Painted themes
+
+An addon opts in with `skins = { default = "stable" }` in its spec. Its settings
+window then gets a Theme dropdown in the footer: Plain, Stable timber, Ivy and
+bark, Forge iron, Crypt bone, Tusk and hide, Castle gold and Moonwell silver.
+The choice is saved as `hammerCore.skin` and shows after a reload. Addons that
+don't opt in look the same as before and don't ship the art, which adds about
+11 MB on disk.
+
+- `T.Surface` paints panels, fields and buttons by background role. Pass
+  `"flat"` for anything on the game screen itself, such as a floating button.
+- The masters are in `art/skins`, made with OpenAI's image generator. Run
+  `tools/build_skins.py` after changing one (it needs Pillow and NumPy). It
+  writes `skins/` and `src/SkinArt.lua`, and fails if words would drop below
+  4.5:1 contrast.
+- `tools/sync.py` copies the art to `Libs/HammerCore/Skins`.
+
 ## Tools
 
 | Tool | Purpose |
 |---|---|
 | `tools/sync.py <addon>` | Vendor `src/` into `<addon>/Libs/HammerCore`, pinned to HEAD (commit first) |
+| `tools/build_skins.py` | Cut the painted themes from their masters and check that words stay readable on them |
 | `tools/check.py <addon>` | Fail if the vendored copy differs from its pinned commit, or a flights addon doesn't declare LibTaxiData (required or optional) |
 | `tools/toc_check.py <addon>` | Fail if a TOC does not load exactly the addon's Lua files, following XML |
-| `tools/stage.py <addon>` | Stage a `-devN` build for every client the addon supports: Mythic over SFTP, Kevin's MacBook when it's awake, and Bianca where the addon is already installed. `--everywhere` adds it for Bianca, `--client` picks one client, `--mirror` goes through Syncthing when Mythic is off, `--discord [--note TEXT]` posts the zip too |
+| `tools/stage.py <addon>` | Stage a `-devN` build for every client the addon supports: Mythic over SFTP, Kevin's MacBook when it's awake, and Bianca where the addon is already installed. `--everywhere` adds it for Bianca, `--mythic-only` leaves the other computers alone, `--client` picks one client, `--mirror` goes through Syncthing when Mythic is off, `--discord [--note TEXT]` posts the zip too |
 | `tools/mythic.py versions [Addon ...]` | Read-only: which version of each addon is installed on Mythic and in Bianca's shares |
 | `tools/mythic.py check [Addon ...]` | Read-only: whether anything, usually a CurseForge update, has replaced a build `stage.py` installed. Exits 1 if so |
 | `tools/mythic.py settings <Addon>` | Read-only: an addon's saved settings from Mythic. `--character NAME` shows what's saved for one character, `--find TEXT` shows matching lines, `--output DIR` keeps the files |

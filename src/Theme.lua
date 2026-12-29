@@ -96,14 +96,36 @@ Theme.registry = {
 
 Theme.order = { "modern", "classic" }
 
+-- The painted theme in use, for addons that offer them (Skin.lua).
+function Theme.Skinned()
+    if HC.Skin and HC.spec and HC.spec.skins then return HC.Skin.Theme() end
+end
+
+-- Its art, or nil when controls draw plain.
+function Theme.Skin()
+    local theme = Theme.Skinned()
+    return theme and theme.art
+end
+
+-- List rows sit straight on a painted panel, with no fill of their own.
+function Theme.Quiet(role)
+    return Theme.Skin() and "transparent" or role
+end
+
 -- The theme is fixed when the settings window is built.  Changing it takes
 -- effect after a reload, which keeps every control free of re-skin logic.
-function Theme.Active()
+local function unpainted()
     local state = HC.State and HC.spec and HC.State()
     local key = state and state.theme or "modern"
     local theme = Theme.registry[key]
     if not (theme and theme.available) then key, theme = "modern", Theme.registry.modern end
     return theme, key
+end
+
+function Theme.Active()
+    local skin, key = Theme.Skinned()
+    if skin then return skin, key end
+    return unpainted()
 end
 
 function Theme.Colour(role)
@@ -122,22 +144,26 @@ end
 
 -- A panel: background role plus an optional border role.  Modern draws a
 -- flat fill and a 1px line; a theme with framed surfaces swaps in its
--- textured backdrop for bordered panels of that background role.
-function Theme.Surface(frame, background, border)
+-- textured backdrop for bordered panels of that background role.  `part`
+-- names the painted piece to use when the role alone doesn't say, and "flat"
+-- keeps a button on the game screen out of the painted themes altogether.
+function Theme.Surface(frame, background, border, part)
     if not frame.SetBackdrop then return frame end
-    local theme = Theme.Active()
+    if border and part ~= "flat" and Theme.Skin() then return HC.Skin.Surface(frame, background, border, part) end
+    local theme = part == "flat" and unpainted() or Theme.Active()
+    local function unpackRole(role) return unpack(theme.colours[role] or theme.colours.text) end
     local framed = border and theme.surfaces and theme.surfaces[background]
     if framed then
         frame:SetBackdrop({ bgFile = framed.bg, edgeFile = framed.edge, tile = true, tileSize = framed.tile,
             edgeSize = framed.edgeSize,
             insets = { left = framed.inset, right = framed.inset, top = framed.inset, bottom = framed.inset } })
-        frame:SetBackdropColor(Theme.Unpack(background))
-        frame:SetBackdropBorderColor(Theme.Unpack(border))
+        frame:SetBackdropColor(unpackRole(background))
+        frame:SetBackdropBorderColor(unpackRole(border))
         return frame
     end
     frame:SetBackdrop({ bgFile = WHITE, edgeFile = border and WHITE or nil, edgeSize = border and 1 or nil })
-    frame:SetBackdropColor(Theme.Unpack(background))
-    if border then frame:SetBackdropBorderColor(Theme.Unpack(border)) end
+    frame:SetBackdropColor(unpackRole(background))
+    if border then frame:SetBackdropBorderColor(unpackRole(border)) end
     return frame
 end
 
