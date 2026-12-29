@@ -43,6 +43,7 @@ end
 -- Every theme builds the window, and says so in the dropdown.
 local OFFER = { default = "stable" }
 equal(#addon({}, OFFER).Skin.ORDER, 8, "eight themes")
+equal(table.concat(addon({}, OFFER).Skin.ORDER, " ", 1, 4), "plain ivy moonwell stable", "in the order the dropdown lists them")
 for _, key in ipairs(addon({}, OFFER).Skin.ORDER) do
     local HC = addon({ hammerCore = { skin = key } }, OFFER)
     local settings = open(HC)

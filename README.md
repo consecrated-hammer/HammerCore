@@ -394,8 +394,8 @@ Classic. Everything else follows from the colour roles.
 ### Painted themes
 
 An addon opts in with `skins = { default = "stable" }` in its spec. Its settings
-window then gets a Theme dropdown in the footer: Plain, Stable, Ivy,
-Forge, Crypt, Tusk, Castle and Moonwell.
+window then gets a Theme dropdown in the footer: Plain, Ivy, Moonwell,
+Stable, Forge, Crypt, Tusk and Castle.
 The choice is saved as `hammerCore.skin` and shows straight away. Addons that
 don't opt in look the same as before and don't ship the art, which adds about
 11 MB on disk.

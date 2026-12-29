@@ -17,7 +17,7 @@ local Skin = {}
 HC.Skin = Skin
 
 Skin.PLAIN = "plain"
-Skin.ORDER = { "plain", "stable", "ivy", "forge", "crypt", "tusk", "castle", "moonwell" }
+Skin.ORDER = { "plain", "ivy", "moonwell", "stable", "forge", "crypt", "tusk", "castle" }
 -- The window the art was laid out for, and how much bigger a painted window
 -- is than a plain one, so the pages inside keep the same space.
 Skin.WIDTH, Skin.HEIGHT, Skin.HEADER, Skin.RAIL = 1016, 736, 128, 214
