@@ -22,7 +22,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from skins import offers_skins
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from skins import offers_skins  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 

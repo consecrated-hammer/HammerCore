@@ -34,21 +34,15 @@ MAGENTA = np.array([255, 0, 255])
 # lift: how far the body board is brightened. logo/title/inset: where the brand and
 # the page title start and how far the header tools stay off the right-hand art.
 SKINS = {
-    "stable": dict(name="Stable timber", lift=1.12, logo=70, title=282, inset=66, glow=(255, 176, 84), amount=.40, cross=(244, 214, 160)),
-    "ivy": dict(name="Ivy and bark", lift=1.3, logo=44, title=268, inset=26, glow=(150, 175, 95), amount=.42, cross=(232, 206, 160)),
-    "forge": dict(name="Forge iron", lift=1.45, logo=70, title=282, inset=66, glow=(255, 110, 40), amount=.46, cross=(255, 168, 84)),
-    "crypt": dict(name="Crypt bone", lift=1.1, logo=120, title=316, inset=112, glow=(120, 215, 110), amount=.27,
-                  keep=((15, 132), (200, 480), (594, 1077), (1145, 1262))),
-    "tusk": dict(name="Tusk and hide", lift=.95, logo=124, title=320, inset=112, glow=(255, 120, 55), amount=.40,
-                 keep=((0, 498), (781, 1280))),
-    "castle": dict(name="Castle gold", lift=1.15, logo=142, title=336, inset=132, glow=(255, 208, 120), amount=.34,
-                   keep=((28, 167), (276, 636), (645, 1004), (1113, 1252))),
-    "moonwell": dict(name="Moonwell silver", lift=1.1, logo=134, title=328, inset=122, glow=(110, 205, 235), amount=.30),
+    "stable": dict(name="Stable", lift=1.12, logo=70, title=282, inset=66, glow=(255, 176, 84), amount=.40, cross=(244, 214, 160)),
+    "ivy": dict(name="Ivy", lift=1.3, logo=44, title=268, inset=26, glow=(150, 175, 95), amount=.42, cross=(232, 206, 160)),
+    "forge": dict(name="Forge", lift=1.45, logo=70, title=282, inset=66, glow=(255, 110, 40), amount=.46, cross=(255, 168, 84)),
+    "crypt": dict(name="Crypt", lift=1.2, logo=70, title=282, inset=66, glow=(140, 180, 120), amount=.36),
+    "tusk": dict(name="Tusk", lift=1.2, logo=70, title=282, inset=66, glow=(225, 140, 75), amount=.38),
+    "castle": dict(name="Castle", lift=1.2, logo=70, title=282, inset=66, glow=(215, 185, 125), amount=.36),
+    "moonwell": dict(name="Moonwell", lift=1.2, logo=86, title=298, inset=82, glow=(130, 185, 200), amount=.36, cross=(205, 222, 232)),
 }
 WOOD = ("stable", "ivy", "forge")
-# Plain board copied over art that would sit behind words: x0, x1, y0, y1, copy from.
-PATCH = {"moonwell": ((140, 228, 28, 84, 380), (772, 858, 28, 72, 560)),
-         "crypt": ((280, 346, 24, 68, 400), (696, 782, 24, 70, 590))}
 
 
 # ---------------------------------------------------------------- image helpers
@@ -79,15 +73,6 @@ def resize_alpha(colour, alpha, w, h):
     """Resize premultiplied so empty space never bleeds into the edges."""
     a = np.asarray(Image.fromarray((alpha * 255).round().astype("uint8")).resize((w, h), Image.LANCZOS)) / 255.
     return np.dstack([np.clip(resize(colour * alpha[..., None], w, h) / np.maximum(a, .02)[..., None], 0, 255), a * 255])
-
-
-def tone(x, skin):
-    if skin == "tusk":    # calm the brightest reds
-        k = np.clip((x[..., 0] - 2.6 * np.maximum(x[..., 1], x[..., 2])) / 40, 0, 1)[..., None]
-        return x * (1 - k) + (x * .56 + grey(x)[..., None] * np.array([.42, .30, .26])) * k
-    if skin == "crypt":
-        return x * (1 - .24 * np.clip((70 - grey(x)) / 25, 0, 1)[..., None])
-    return x
 
 
 def runs(v, shortest=12):
@@ -136,8 +121,8 @@ def sprites(skin):
         columns = runs(solid[y0:y1].sum(0) > 6)
         assert len(columns) == len(row), (skin, row, columns)
         for (x0, x1), name in zip(columns, row):
-            found[name] = np.dstack([tone(colour[y0:y1, x0:x1], skin), alpha[y0:y1, x0:x1] * 255])
-    if skin in WOOD:   # the wooden X is too faint until it's repainted light
+            found[name] = np.dstack([colour[y0:y1, x0:x1], alpha[y0:y1, x0:x1] * 255])
+    if "cross" in SKINS[skin]:   # the painted X is too faint until it's repainted light
         x = found["x"]
         h, w = x.shape[:2]
         yy, xx = np.mgrid[:h, :w]
@@ -151,27 +136,8 @@ def sprites(skin):
     return found
 
 
-def squeeze(head, columns, depth, fixed):
-    """Flatten an ornament (moonwell's silver peaks) towards the edge it hangs from."""
-    source, height = head.copy(), head.shape[0]
-    for x, w in columns:
-        kept = depth * (1 - w)
-        if fixed == "bottom":
-            top = height - depth
-            y = np.arange(top, height)
-            q = top + (y - (height - kept)) * depth / kept
-            low = np.clip(np.floor(q), top, height - 1).astype(int)
-            high, f = np.clip(low + 1, top, height - 1), (q - np.floor(q))[:, None]
-            head[top:, x] = np.where((q < top)[:, None], source[top - 1, x], source[low, x] * (1 - f) + source[high, x] * f)
-        else:
-            q = np.arange(depth) * depth / kept
-            low = np.clip(np.floor(q), 0, depth).astype(int)
-            high, f = np.clip(low + 1, 0, depth), (q - np.floor(q))[:, None]
-            head[:depth, x] = np.where((q > depth)[:, None], source[depth, x], source[low, x] * (1 - f) + source[high, x] * f)
-
-
 def header(skin):
-    art = tone(load(f"{skin}-header"), skin)
+    art = load(f"{skin}-header")
     key = np.minimum(art[..., 0], art[..., 2]) - art[..., 1]
     middle = art.shape[1] // 2
     seam = int(np.argmax((key[:, middle - 20:middle + 20] > 180).all(1)))
@@ -183,34 +149,16 @@ def header(skin):
     H, W = HEADER * Z, WIDTH * Z
     if skin in WOOD:
         head = resize(strip, W, H)
-    else:   # true proportions: plain board comes out of the middle instead
-        full = resize(strip, round(strip.shape[1] * H / strip.shape[0]), H)
-        if skin == "moonwell":
-            keep = ((28, 28 + 222 + 0), None, (full.shape[1] // Z - 250, full.shape[1] // Z - 28))
-            left, right = (full[:, slice(*(v * Z for v in keep[i]))] for i in (0, 2))
-            centre = full[:, keep[0][1] * Z:keep[2][0] * Z]
-            head = np.concatenate([left, resize(centre, W - left.shape[1] - right.shape[1], H), right], 1)
-        else:
-            fade, head = 8 * Z, None
-            for x0, x1 in SKINS[skin]["keep"]:
-                x0, x1 = x0 * Z, min(x1 * Z, full.shape[1])
-                if head is None:
-                    head = full[:, x0:x1]
-                    continue
-                t = np.linspace(0, 1, fade)[None, :, None]
-                head = np.concatenate([head[:, :-fade], head[:, -fade:] * (1 - t) + full[:, x0 - fade:x0] * t, full[:, x0:x1]], 1)
-            # make up the difference in the plain middle, never at the ends
-            spare = W - head.shape[1]
-            if spare > 0:
-                cut = head.shape[1] // 2
-                copy = head[:, cut - spare // 2:cut][:, ::-1]
-                head = np.concatenate([head[:, :cut], copy, copy[:, ::-1], head[:, cut + spare % 2 * 0:]], 1)
-                head = resize(head, W, H) if head.shape[1] != W else head
-            elif spare < 0:
-                cut = head.shape[1] // 2 + spare // 2
-                t = np.linspace(0, 1, fade)[None, :, None]
-                tail = head[:, cut - spare:]
-                head = np.concatenate([head[:, :cut - fade], head[:, cut - fade:cut] * (1 - t) + head[:, cut - spare - fade:cut - spare] * t, tail], 1)
+    else:   # true proportions: plain frame comes out of the middle, where the join shows least
+        head = resize(strip, round(strip.shape[1] * H / strip.shape[0]), H)
+        spare, fade = head.shape[1] - W, 24 * Z
+        assert spare >= 0, (skin, "the header art is too tall for its width")
+        if spare:
+            starts = range(W // 4, W * 3 // 4)
+            x = min(starts, key=lambda x: np.abs(head[:, x:x + fade] - head[:, x + spare:x + spare + fade]).mean())
+            t = np.linspace(0, 1, fade)[None, :, None]
+            join = head[:, x:x + fade] * (1 - t) + head[:, x + spare:x + spare + fade] * t
+            head = np.concatenate([head[:, :x], join, head[:, x + spare + fade:]], 1)
     head = head.copy()
     if skin in ("stable", "forge"):   # lift the sprigs that would sit behind words
         green = (head[..., 1] > head[..., 0] * .93) & (head[..., 1] > head[..., 2] * 1.25) & (head.max(2) > 28)
@@ -223,24 +171,8 @@ def header(skin):
         fill[:, :200 * Z] = head[:, 150 * Z:350 * Z]
         fill[:, 816 * Z:] = head[:, 600 * Z:800 * Z]
         head = head * (1 - g[..., None]) + fill * g[..., None]
-    if skin == "moonwell":
-        squeeze(head, [(x, .60 * np.clip((200 - abs(x / Z - 507)) / 110., 0, 1)) for x in range(309 * Z, 709 * Z)], 54 * Z, "bottom")
-        squeeze(head, [(x, .56 * np.clip(min(x / Z - 234, 794 - x / Z) / 70., 0, 1)) for x in range(235 * Z, 794 * Z)], 50 * Z, "top")
-    if skin == "crypt":   # two tusks lost their other half in the cut: carry the rock behind them instead
-        seam_right = W - 117 * Z
-        for x0, x1, fold in ((95 * Z, 119 * Z, 119 * Z), (seam_right - 10 * Z, seam_right + 3 * Z, seam_right - 10 * Z)):
-            g = np.zeros((H, W))
-            g[86 * Z:, x0:x1] = 1
-            g = blur(g, 1.2 * Z)[..., None]
-            mirrored = head[:, np.clip(2 * fold - 1 - np.arange(W), 0, W - 1) if fold == x1 else np.minimum(np.arange(W), fold)]
-            head = head * (1 - g) + mirrored * g
-    for x0, x1, y0, y1, source in PATCH.get(skin, ()):
-        g = np.zeros((H, W))
-        g[y0 * Z:y1 * Z, x0 * Z:x1 * Z] = 1
-        g = blur(g, 4 * Z)[..., None]
-        head = head * (1 - g) + np.roll(head, (x0 - source) * Z, 1) * g
     strands = load(f"{'ivy' if skin in WOOD else skin}-header")
-    strands = strands[186:] if skin in WOOD else tone(strands, skin)[seam + 14:]
+    strands = strands[186:] if skin in WOOD else strands[seam + 14:]
     return head, strands
 
 
@@ -276,7 +208,7 @@ def build(skin):
         matte[:, x:x + step] = frame_matte(low[:, a:b], limit, 0, board)[:, x - a:x - a + step]
     blp(out / "HeaderFrame.blp", pad(np.dstack([low, matte * 255]), 2048, 128), True)
 
-    panel = tone(load(f"{skin}-rail"), skin)
+    panel = load(f"{skin}-rail")
     key = np.minimum(panel[..., 0], panel[..., 2]) - panel[..., 1]
     wide = int(np.argmax((key > 60).mean(0) > .5)) - 2
     tall = round(panel.shape[0] * RAIL / wide)
@@ -296,7 +228,6 @@ def build(skin):
     blp(out / "Board.blp", tile, False)
 
     colour, alpha = unkey(load(f"{skin}-edge"))
-    colour = tone(colour, skin)
     if skin == "ivy":   # purple bark to brown, leaves left alone
         w = np.zeros(alpha.shape)
         w[:, -24:] = w[-24:] = 1

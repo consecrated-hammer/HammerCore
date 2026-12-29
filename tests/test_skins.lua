@@ -71,14 +71,14 @@ do
     equal(settings.window:IsShown(), true, "the new one is up")
     equal(settings.selected, "General", "on the same page")
     equal(settings.pages.General:IsShown(), true, "which is showing")
-    equal(settings.themeSelect.text, "Forge iron", "the dropdown says so")
+    equal(settings.themeSelect.text, "Forge", "the dropdown says so")
     equal(settings.reloadButton:IsShown(), false, "with no Reload UI")
     equal(_G[settings.window:GetName()], settings.window, "Escape closes the new one")
     local forge = settings.window
     HC.Skin.Choose("stable")
     equal(settings.window, stable, "going back reuses the first window")
     equal(stable:IsShown() and not forge:IsShown(), true, "one at a time")
-    equal(settings.themeSelect.text, "Stable timber", "its dropdown caught up")
+    equal(settings.themeSelect.text, "Stable", "its dropdown caught up")
     equal(_G[stable:GetName()], stable, "Escape follows it back")
     local listed = 0
     for _, name in ipairs(UISpecialFrames) do if name == stable:GetName() then listed = listed + 1 end end
