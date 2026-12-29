@@ -7,6 +7,7 @@ and HammerCore uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Dropdowns with a search box are only as tall as their entries, and scroll after twelve.
 - Addons can have an entry on Titan Panel and other data bars, with live text and a tooltip. Clicks match the minimap button.
 - Six icon styles for addons that draw icons: Soft, Thin, Pixel, Dark, Class colour and Bold. They sit beside the addon's own look, Blizzard-style and Masque in the outline dropdown.
 - Tools: `generate_icon_art.py` draws the rounded styles' textures, and previews every style on real icons.

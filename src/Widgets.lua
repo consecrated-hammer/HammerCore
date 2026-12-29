@@ -923,7 +923,9 @@ function UI.CompactMultiSelect(parent, label, hint, x, y, width, spec)
 end
 
 -- A searchable list for large catalogues such as the client's emotes.
+-- It is as tall as its entries, up to PICKER_ROWS, and scrolls beyond that.
 -- spec = { items = function() -> { { value, label } }, get, set, width }
+local PICKER_ROWS, PICKER_ROW_H = 12, 22
 function UI.SearchPicker(panel, label, hint, y, spec, width, offset)
     local row = UI.Row(panel, y, UI.CELL_H, label, hint, width)
     local pickerWidth = math.min(spec.width or 220, math.floor(row.hcWidth * 0.6))
@@ -949,7 +951,7 @@ function UI.SearchPicker(panel, label, hint, y, spec, width, offset)
         list:SetFrameStrata("FULLSCREEN_DIALOG")
         list:SetFrameLevel(200)
         list:SetClampedToScreen(true)
-        list:SetSize(pickerWidth, 330)
+        list:SetWidth(pickerWidth)
         T.Surface(list, "menu", "menuEdge")
         local search = CreateFrame("EditBox", nil, list, "BackdropTemplate")
         search:SetSize(pickerWidth - 16, 24)
@@ -961,9 +963,8 @@ function UI.SearchPicker(panel, label, hint, y, spec, width, offset)
         search:SetScript("OnEscapePressed", function() list:Hide() end)
         local scroll = CreateFrame("ScrollFrame", nil, list, "UIPanelScrollFrameTemplate")
         scroll:SetPoint("TOPLEFT", 6, -40)
-        scroll:SetPoint("BOTTOMRIGHT", -28, 6)
+        scroll.scrollBarHideable = true -- Blizzard's own switch for a short list
         local content = CreateFrame("Frame", nil, scroll)
-        content:SetSize(pickerWidth - 36, 1)
         scroll:SetScrollChild(content)
         rows = {}
         list.search, list.scroll, list.content = search, scroll, content
@@ -978,7 +979,7 @@ function UI.SearchPicker(panel, label, hint, y, spec, width, offset)
             local entry = rows[index]
             if not entry then
                 entry = CreateFrame("Button", nil, list.content, "BackdropTemplate")
-                entry:SetHeight(22)
+                entry:SetHeight(PICKER_ROW_H)
                 T.Surface(entry, "menu")
                 entry.label = UI.FontString(entry, "GameFontHighlightSmall")
                 entry.label:SetPoint("LEFT", 8, 0)
@@ -987,9 +988,8 @@ function UI.SearchPicker(panel, label, hint, y, spec, width, offset)
                 rows[index] = entry
             end
             if query == "" or item.label:lower():find(query, 1, true) then
-                entry:SetWidth(pickerWidth - 36)
-                entry:ClearAllPoints()
-                entry:SetPoint("TOPLEFT", 0, -count * 22)
+                entry:SetPoint("TOPLEFT", 0, -count * PICKER_ROW_H)
+                entry:SetPoint("TOPRIGHT", 0, -count * PICKER_ROW_H)
                 entry.label:SetText(item.label)
                 T.Text(entry.label, spec.get() == item.value and "selected" or "text")
                 entry:SetScript("OnClick", function()
@@ -1005,7 +1005,13 @@ function UI.SearchPicker(panel, label, hint, y, spec, width, offset)
             end
         end
         for index = #spec.items() + 1, #rows do rows[index]:Hide() end
-        list.content:SetHeight(math.max(1, count * 22))
+        local scrolls = count > PICKER_ROWS
+        local gutter = scrolls and 28 or 6
+        list:SetHeight(46 + math.max(1, math.min(count, PICKER_ROWS)) * PICKER_ROW_H)
+        list.scroll:SetPoint("BOTTOMRIGHT", -gutter, 6)
+        list.content:SetSize(pickerWidth - 6 - gutter, math.max(1, count * PICKER_ROW_H))
+        local bar = rawget(list.scroll, "ScrollBar")
+        if bar then bar:SetShown(scrolls) end
         list.scroll:SetVerticalScroll(0)
     end
     button:SetScript("OnClick", function(self)

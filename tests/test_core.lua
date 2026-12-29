@@ -514,11 +514,16 @@ end
 do
     local HC = addon()
     local chosen, message = "THANK", "Thanks!"
+    local extra = 0
     local picker, input
     HC.Settings:NewPage({ name = "Thanks" }, function(panel, y)
         _, y, picker = HC.UI.SearchPicker(panel, "Emote", nil, y, {
-            items = function() return { { value = "THANK", label = "Thank" }, { value = "BOW", label = "Bow" },
-                { value = "CHEER", label = "Cheer" } } end,
+            items = function()
+                local items = { { value = "THANK", label = "Thank" }, { value = "BOW", label = "Bow" },
+                    { value = "CHEER", label = "Cheer" } }
+                for index = 1, extra do items[#items + 1] = { value = index, label = "Extra " .. index } end
+                return items
+            end,
             get = function() return chosen end,
             set = function(value) chosen = value end,
         })
@@ -534,6 +539,12 @@ do
     for _, frame in ipairs(wow.frames) do
         if frame.search then list = frame end
     end
+    equal(list:GetHeight(), 46 + 3 * 22, "a short list is only as tall as its entries")
+    wow.Click(picker)
+    extra = 40
+    wow.Click(picker)
+    equal(list:GetHeight(), 46 + 12 * 22, "a long one stops at twelve and scrolls")
+    equal(list.content:GetHeight(), 43 * 22, "through all of them")
     list.search:SetText("bo")
     list.search.scripts.OnTextChanged(list.search)
     local visible = {}
@@ -541,6 +552,7 @@ do
         if frame.parent == list.content and frame:IsShown() then visible[#visible + 1] = frame end
     end
     equal(#visible, 1, "typing filters the list")
+    equal(list:GetHeight(), 46 + 22, "and it shrinks to fit")
     wow.Click(visible[1])
     equal(chosen, "BOW", "clicking an entry chooses it")
     equal(picker:GetText(), "Bow", "the picker shows the new choice")
