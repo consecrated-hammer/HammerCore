@@ -34,13 +34,13 @@ MAGENTA = np.array([255, 0, 255])
 # lift: how far the body board is brightened. logo/title/inset: where the brand and
 # the page title start and how far the header tools stay off the right-hand art.
 SKINS = {
-    "stable": dict(name="Stable", lift=1.12, logo=70, title=282, inset=66, glow=(255, 176, 84), amount=.40, cross=(244, 214, 160)),
-    "ivy": dict(name="Ivy", lift=1.3, logo=44, title=268, inset=26, glow=(150, 175, 95), amount=.42, cross=(232, 206, 160)),
-    "forge": dict(name="Forge", lift=1.45, logo=70, title=282, inset=66, glow=(255, 110, 40), amount=.46, cross=(255, 168, 84)),
-    "crypt": dict(name="Crypt", lift=1.2, logo=70, title=282, inset=66, glow=(140, 180, 120), amount=.36),
-    "tusk": dict(name="Tusk", lift=1.2, logo=70, title=282, inset=66, glow=(225, 140, 75), amount=.38),
-    "castle": dict(name="Castle", lift=1.2, logo=70, title=282, inset=66, glow=(215, 185, 125), amount=.36),
-    "moonwell": dict(name="Moonwell", lift=1.2, logo=86, title=298, inset=82, glow=(130, 185, 200), amount=.36, cross=(205, 222, 232)),
+    "stable": dict(name="Stable", lift=1.12, logo=70, title=282, glow=(255, 176, 84), amount=.40, cross=(244, 214, 160)),
+    "ivy": dict(name="Ivy", lift=1.3, logo=44, title=268, glow=(150, 175, 95), amount=.42, cross=(232, 206, 160)),
+    "forge": dict(name="Forge", lift=1.45, logo=70, title=282, glow=(255, 110, 40), amount=.46, cross=(255, 168, 84)),
+    "crypt": dict(name="Crypt", lift=1.2, logo=70, title=282, glow=(140, 180, 120), amount=.36),
+    "tusk": dict(name="Tusk", lift=1.2, logo=70, title=282, glow=(225, 140, 75), amount=.38),
+    "castle": dict(name="Castle", lift=1.2, logo=70, title=282, glow=(215, 185, 125), amount=.36),
+    "moonwell": dict(name="Moonwell", lift=1.2, logo=86, title=298, glow=(130, 185, 200), amount=.36, cross=(205, 222, 232)),
 }
 WOOD = ("stable", "ivy", "forge")
 
@@ -315,7 +315,7 @@ def lua(results):
     for skin, spec in SKINS.items():
         r = results[skin]
         lines += [f"    {skin} = {{", f'        name = "{spec["name"]}",',
-                  f"        logo = {spec['logo']}, title = {spec['title']}, inset = {spec['inset']},",
+                  f"        logo = {spec['logo']}, title = {spec['title']},",
                   f"        hang = {r['hang']}, bar = {r['bar']}, amount = {spec['amount']},",
                   f"        glow = {colour(spec['glow'])},", "        colours = {"]
         lines += [f"            {k} = {colour(v)}," for k, v in r["colours"].items()]

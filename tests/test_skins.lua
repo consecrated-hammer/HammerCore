@@ -53,6 +53,33 @@ for _, key in ipairs(addon({}, OFFER).Skin.ORDER) do
     equal(settings.reloadButton:IsShown(), false, key .. " needs no reload to begin with")
 end
 
+-- The same controls sit on the same spot in every theme.
+do
+    local function gaps(key)
+        local settings = open(addon({ hammerCore = { skin = key } }, OFFER))
+        local window, found = settings.window, {}
+        local function note(name, frame, band, right)
+            local at = { frame:GetPoint(1) }
+            local point, x, y = at[1], at[#at - 1], at[#at]
+            -- Plain bands stop a pixel short of the window's edge.
+            local rim = key == "plain" and 1 or 0
+            if band == "header" then x, y = x - rim, y - rim
+            elseif right then x, y = x - rim, y * 2 + rim * 2
+            else x, y = x + rim * 2, y * 2 + rim * 2 end
+            found[#found + 1] = name .. " " .. point .. " " .. x .. " " .. y
+        end
+        found[1] = "window " .. window:GetWidth() .. " " .. window:GetHeight()
+        note("x", settings.closeCross, "header")
+        note("search", settings.searchBox, "header")
+        note("version", settings.versionText, "footer")
+        note("close", settings.closeButton, "footer", true)
+        found[#found + 1] = settings.closeCross:GetWidth() .. " " .. settings.searchBox:GetWidth()
+        return table.concat(found, ", ")
+    end
+    local plain = gaps("plain")
+    for _, key in ipairs(addon({}, OFFER).Skin.ORDER) do equal(gaps(key), plain, key .. " keeps the controls in place") end
+end
+
 -- The default applies until the player picks, and covers a theme that's gone.
 equal(addon({}, OFFER).Skin.Chosen(), "stable", "the addon's default")
 equal(addon({ hammerCore = { skin = "tinfoil" } }, OFFER).Skin.Chosen(), "stable", "an unknown theme is the default")

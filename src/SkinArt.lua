@@ -4,7 +4,7 @@ local HC = select(2, ...).HammerCore
 HC.SkinArt = {
     stable = {
         name = "Stable",
-        logo = 70, title = 282, inset = 66,
+        logo = 70, title = 282,
         hang = 608, bar = 345, amount = 0.4,
         glow = { 1.000, 0.690, 0.329 },
         colours = {
@@ -26,7 +26,7 @@ HC.SkinArt = {
     },
     ivy = {
         name = "Ivy",
-        logo = 44, title = 268, inset = 26,
+        logo = 44, title = 268,
         hang = 608, bar = 345, amount = 0.42,
         glow = { 0.588, 0.686, 0.373 },
         colours = {
@@ -48,7 +48,7 @@ HC.SkinArt = {
     },
     forge = {
         name = "Forge",
-        logo = 70, title = 282, inset = 66,
+        logo = 70, title = 282,
         hang = 608, bar = 345, amount = 0.46,
         glow = { 1.000, 0.431, 0.157 },
         colours = {
@@ -70,7 +70,7 @@ HC.SkinArt = {
     },
     crypt = {
         name = "Crypt",
-        logo = 70, title = 282, inset = 66,
+        logo = 70, title = 282,
         hang = 562, bar = 345, amount = 0.36,
         glow = { 0.549, 0.706, 0.471 },
         colours = {
@@ -92,7 +92,7 @@ HC.SkinArt = {
     },
     tusk = {
         name = "Tusk",
-        logo = 70, title = 282, inset = 66,
+        logo = 70, title = 282,
         hang = 563, bar = 345, amount = 0.38,
         glow = { 0.882, 0.549, 0.294 },
         colours = {
@@ -114,7 +114,7 @@ HC.SkinArt = {
     },
     castle = {
         name = "Castle",
-        logo = 70, title = 282, inset = 66,
+        logo = 70, title = 282,
         hang = 562, bar = 345, amount = 0.36,
         glow = { 0.843, 0.725, 0.490 },
         colours = {
@@ -136,7 +136,7 @@ HC.SkinArt = {
     },
     moonwell = {
         name = "Moonwell",
-        logo = 86, title = 298, inset = 82,
+        logo = 86, title = 298,
         hang = 551, bar = 345, amount = 0.36,
         glow = { 0.510, 0.725, 0.784 },
         colours = {

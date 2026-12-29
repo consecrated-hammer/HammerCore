@@ -22,6 +22,8 @@ Skin.ORDER = { "plain", "ivy", "moonwell", "stable", "forge", "crypt", "tusk", "
 -- is than a plain one, so the pages inside keep the same space.
 Skin.WIDTH, Skin.HEIGHT, Skin.HEADER, Skin.RAIL = 1016, 736, 128, 214
 Skin.GROW, Skin.EDGE = 16, 16
+-- How far in the window controls sit, clear of every theme's corner art.
+Skin.INSET = 66
 local BODY = Skin.HEIGHT - Skin.HEADER
 local BOARD_W, BOARD_H = 166, 400
 local SHEET = 512

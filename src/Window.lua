@@ -330,14 +330,18 @@ function Settings:Create()
     local height = math.max(size.height or 0, MIN_HEIGHT)
     -- Settings fill the space between the rail and the scroll bar.
     UI.CONTENT_WIDTH = width - RAIL_WIDTH - UI.PAD * 2 - 22
-    -- A painted window grows by its frame, so pages keep the same room.
+    -- A painted window grows by its frame, so pages keep the same room. Plain
+    -- grows with it when themes are offered, and the X, scale, search, version,
+    -- Theme and Close stay on one spot whichever theme is picked.
     if HC.Skin then HC.Skin.Latch() end
     local skin = T.Skin()
-    local grow = skin and HC.Skin.GROW or 0
+    local themed = HC.Skin and HC.Skin.Offered()
+    local rim = skin and 0 or 1   -- plain bands sit inside a one pixel edge
+    local grow = themed and HC.Skin.GROW or 0
     width, height = width + grow, height + grow
-    local headerHeight = skin and HC.Skin.HEADER or HEADER_HEIGHT
-    self.toolRight = skin and -(13 + skin.inset) or -UI.PAD
-    self.toolTop = skin and -61 or -52
+    local headerHeight = themed and HC.Skin.HEADER or HEADER_HEIGHT
+    self.toolRight = themed and rim - 13 - HC.Skin.INSET or -UI.PAD
+    self.toolTop = themed and rim - 61 or -52
 
     local frame = CreateFrame("Frame", HC.FrameName("SettingsFrame"), UIParent, "BackdropTemplate")
     frame:SetSize(width, height)
@@ -398,7 +402,9 @@ function Settings:Create()
 
     -- ── Header band: title, description, scale, close, tabs ──
     self.header, self.headerWidth = header, width - RAIL_WIDTH - 3
-    if skin then self.headerWidth = width - skin.title - 13 - skin.inset + UI.PAD * 2 end
+    if themed then
+        self.headerWidth = width - (skin and skin.title or RAIL_WIDTH + UI.PAD) - 13 - HC.Skin.INSET + UI.PAD * 2
+    end
     header:SetPoint("TOPLEFT", skin and 0 or RAIL_WIDTH + 2, skin and 0 or -1)
     header:SetPoint("TOPRIGHT", skin and 0 or -1, skin and 0 or -1)
     header:SetHeight(headerHeight)
@@ -418,7 +424,7 @@ function Settings:Create()
     dragFrom(header)
 
     local pageTitle = T.Font(UI.FontString(header, "GameFontNormalLarge", "text"), 26)
-    pageTitle:SetPoint("TOPLEFT", skin and skin.title or UI.PAD + 4, skin and -28 or -20)
+    pageTitle:SetPoint("TOPLEFT", skin and skin.title or UI.PAD + 4, themed and rim - 28 or -20)
     local pageDescription = UI.FontString(header, "GameFontHighlightSmall", "muted")
     pageDescription:SetPoint("TOPLEFT", pageTitle, "BOTTOMLEFT", 1, skin and -4 or -8)
     pageDescription:SetJustifyH("LEFT")
@@ -440,8 +446,9 @@ function Settings:Create()
     tag:Hide()
     self.profileTag = tag
 
-    local close = closeButton(header, frame, skin and 32)
-    close:SetPoint("TOPRIGHT", skin and -(12 + skin.inset) or -14, skin and -22 or -14)
+    local close = closeButton(header, frame, themed and 32)
+    close:SetPoint("TOPRIGHT", themed and rim - 12 - HC.Skin.INSET or -14, themed and rim - 22 or -14)
+    self.closeCross = close
 
     -- Window scale: a small slider, saved with the window position.
     local scaleValue = UI.FontString(header, "GameFontHighlightSmall", "text")
@@ -504,7 +511,7 @@ function Settings:Create()
     local tabBar = CreateFrame("Frame", nil, header)
     local lift = skin and HC.Skin.TAB_LIFT or 0
     tabBar:SetPoint("BOTTOMLEFT", skin and skin.title - 5 or UI.PAD, lift)
-    tabBar:SetPoint("BOTTOMRIGHT", skin and self.toolRight or -UI.PAD, lift)
+    tabBar:SetPoint("BOTTOMRIGHT", self.toolRight, lift)
     tabBar:SetHeight(32)
     self.tabBar = tabBar
 
@@ -518,13 +525,14 @@ function Settings:Create()
     footerRule:SetPoint("TOPLEFT")
     footerRule:SetPoint("TOPRIGHT")
     footerRule:SetHeight(1)
-    -- The version sits under the page list, or in the footer when that
-    -- corner is painted.
-    local version = UI.FontString(skin and footer or rail, "GameFontDisableSmall", "muted")
-    if skin then version:SetPoint("LEFT", UI.PAD, 2) else version:SetPoint("BOTTOMLEFT", 20, 18) end
+    -- The version sits under the page list, or in the footer when themes are
+    -- offered, because most of them paint that corner.
+    local footX, footY = skin and 0 or -2, skin and 2 or 1
+    local version = UI.FontString(themed and footer or rail, "GameFontDisableSmall", "muted")
+    if themed then version:SetPoint("LEFT", UI.PAD + footX, footY) else version:SetPoint("BOTTOMLEFT", 20, 18) end
     version:SetText(tostring(HC.VERSION_TEXT))
     self.versionText = version
-    local themeSelect = self:CreateThemeSelect(footer, skin and 112 or UI.PAD, skin and 2 or 0)
+    local themeSelect = self:CreateThemeSelect(footer, 112 + footX, footY)
     self.themeSelect = themeSelect
     local reload = UI.Button(footer, themeSelect and 110 or 150, 30)
     if themeSelect then
@@ -537,7 +545,7 @@ function Settings:Create()
     reload:SetScript("OnClick", function() if ReloadUI then ReloadUI() end end)
     reload:SetShown(self.reloadReason ~= nil)
     local done = UI.Button(footer, 150, 30)
-    done:SetPoint("RIGHT", skin and -63 or -UI.PAD, skin and 2 or 0)
+    done:SetPoint("RIGHT", themed and rim - 63 or -UI.PAD, themed and footY or 0)
     done:SetText("Close")
     done:SetScript("OnClick", function() frame:Hide() end)
     self.linkButtons = {}
@@ -978,9 +986,7 @@ end
 
 function Settings:CreateSearch(header)
     local box = CreateFrame("EditBox", nil, header, "BackdropTemplate")
-    local skin = T.Skin()
-    -- Wide corner art leaves the box a little less room.
-    box:SetSize(skin and skin.inset > 100 and 196 or self.SEARCH_WIDTH, skin and 26 or 24)
+    box:SetSize(self.SEARCH_WIDTH, HC.Skin and HC.Skin.Offered() and 26 or 24)
     box:SetPoint("TOPRIGHT", header, "TOPRIGHT", self.toolRight, self.toolTop)
     box:SetAutoFocus(false)
     box:SetFontObject(ChatFontNormal)
