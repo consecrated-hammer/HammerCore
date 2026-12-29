@@ -42,7 +42,7 @@ end
 
 -- Every theme builds the window, and says so in the dropdown.
 local OFFER = { default = "stable" }
-equal(#addon({}, OFFER).Skin.ORDER, 8, "eight themes")
+equal(#addon({}, OFFER).Skin.ORDER, 12, "twelve themes")
 equal(table.concat(addon({}, OFFER).Skin.ORDER, " ", 1, 4), "plain ivy moonwell stable", "in the order the dropdown lists them")
 for _, key in ipairs(addon({}, OFFER).Skin.ORDER) do
     local HC = addon({ hammerCore = { skin = key } }, OFFER)
@@ -92,11 +92,11 @@ do
     UnitRace = function() return "Orc", "Orc" end
     local retail = open(addon({}, { default = "ivy" }))
     equal(retail.themeSelect.text, "Ivy", "Retail starts on the default")
-    equal(#addon({}, OFFER).Skin.Choices(), 8, "and doesn't offer to match")
+    equal(#addon({}, OFFER).Skin.Choices(), 12, "and doesn't offer to match")
     WOW_PROJECT_ID = 99
     local function race(name) UnitRace = function() return name, name end end
     for name, key in pairs({ NightElf = "moonwell", Human = "castle", Orc = "tusk", Scourge = "crypt",
-        Dwarf = "forge", Tauren = "stable", Skyborne = "moonwell", Pandaren = "ivy" }) do
+        Dwarf = "forge", Tauren = "totem", Skyborne = "zephyr", Gnome = "cog", Troll = "voodoo", Pandaren = "ivy" }) do
         local HC = addon({}, { default = "ivy" })
         race(name)
         equal(HC.Skin.Chosen(), key, name)

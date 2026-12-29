@@ -395,13 +395,13 @@ Classic. Everything else follows from the colour roles.
 ### Painted themes
 
 An addon opts in with `skins = { default = "ivy" }` in its spec. Its settings
-window then gets a Theme dropdown in the footer: Plain, Ivy, Moonwell,
-Stable, Forge, Crypt, Tusk and Castle. WoW Forever adds Match race on top and
-starts there, using `Skin.RACES`. Retail starts on the addon's `default`, since
-it has more races than there are themes.
-A pick is for every character. It's saved as `hammerCore.skin` and shows straight away. Addons that
-don't opt in look the same as before and don't ship the art, which adds about
-11 MB on disk.
+window then gets a Theme dropdown in the footer: Plain, Ivy, Moonwell, Stable,
+Forge, Crypt, Tusk, Castle, Cog, Voodoo, Totem and Zephyr. WoW Forever adds
+Match race on top and starts there. `Skin.RACES` has a theme for every race on
+Forever. Retail has more races than there are themes, so it starts on the
+addon's `default`. A pick is for every character, is saved as
+`hammerCore.skin` and shows straight away. Addons that don't opt in look the
+same as before and don't ship the art, which adds about 17 MB on disk.
 
 - `T.Surface` paints panels, fields and buttons by background role. Pass
   `"flat"` for anything on the game screen itself, such as a floating button.

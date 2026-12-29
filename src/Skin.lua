@@ -17,15 +17,16 @@ local Skin = {}
 HC.Skin = Skin
 
 Skin.PLAIN = "plain"
-Skin.ORDER = { "plain", "ivy", "moonwell", "stable", "forge", "crypt", "tusk", "castle" }
+Skin.ORDER = { "plain", "ivy", "moonwell", "stable", "forge", "crypt", "tusk", "castle",
+    "cog", "voodoo", "totem", "zephyr" }
 -- On Forever the theme follows the player's race until they pick one.  Retail
 -- has more races than there are themes, so it starts on the addon's default,
 -- and so does any race that isn't here.
 Skin.MATCH = "race"
 Skin.RACES = {
-    Human = "castle", Dwarf = "forge", Gnome = "forge", NightElf = "moonwell",
-    Orc = "tusk", Troll = "tusk", Tauren = "stable", Scourge = "crypt",
-    Skyborne = "moonwell",
+    Human = "castle", Dwarf = "forge", Gnome = "cog", NightElf = "moonwell",
+    Orc = "tusk", Troll = "voodoo", Tauren = "totem", Scourge = "crypt",
+    Skyborne = "zephyr",
 }
 -- The window the art was laid out for, and how much bigger a painted window
 -- is than a plain one, so the pages inside keep the same space.

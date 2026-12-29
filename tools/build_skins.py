@@ -41,12 +41,17 @@ SKINS = {
     "tusk": dict(name="Tusk", lift=1.2, logo=70, title=282, glow=(225, 140, 75), amount=.38),
     "castle": dict(name="Castle", lift=1.2, logo=70, title=282, glow=(215, 185, 125), amount=.36),
     "moonwell": dict(name="Moonwell", lift=1.2, logo=86, title=298, glow=(130, 185, 200), amount=.36, cross=(205, 222, 232)),
+    "cog": dict(name="Cog", lift=1.2, logo=70, title=282, glow=(230, 160, 80), amount=.36, cross=(226, 208, 178)),
+    "voodoo": dict(name="Voodoo", lift=1.2, logo=70, title=282, glow=(95, 180, 165), amount=.36),
+    "totem": dict(name="Totem", lift=1.2, logo=70, title=282, glow=(225, 155, 80), amount=.36),
+    "zephyr": dict(name="Zephyr", lift=1.2, logo=84, title=296, glow=(150, 190, 215), amount=.34),
 }
 WOOD = ("stable", "ivy", "forge")
 # These headers stop short of the window's edge, so the side posts lean in to
 # meet the corners: how far on the left and right, and over what height.
 # A window taller than HEIGHT mirrors the top of its posts, so it would need its own bend.
-LEAN = {"moonwell": (13, -8, 70), "crypt": (6, -5, 300), "tusk": (8, -5, 90)}
+LEAN = {"moonwell": (13, -8, 70), "crypt": (6, -5, 300), "tusk": (8, -5, 90),
+        "cog": (.1, -.1, 90), "voodoo": (.1, -.1, 90), "totem": (.1, -.1, 90), "zephyr": (.1, -.1, 90)}
 TUCK = 14   # units a post carries on up behind the header frame
 
 
@@ -81,6 +86,21 @@ LIFE = {
     "moonwell": dict(glows=[("Rail", "breath", 111, 579, 84, 32, .9), ("Header", "breath", 60, 33, 58, 52, .4)],
                      bends=[("Rail", "water", 78, 570, 146, 590, 111, 579, 2.6, .7)],
                      motes=(30, 575, 150, 70, 10, 6, 4.5, .7, (170, 220, 235))),
+    "cog": dict(glows=[("Header", "breath", 53, 38, 84, 76, .45), ("Rail", "breath", 196, 552, 48, 62, .6),
+                       ("Edge", "breath", 45, 545, 26, 44, .6)],
+                bends=[("Rail", "leaf", 164, 522, 188, 546, 183, 527, 1.4, 1.6)]),
+    "voodoo": dict(glows=[("Rail", "flame", 45, 556, 62, 70, .7), ("Rail", "flame", 190, 554, 40, 46, .7),
+                          ("Rail", "flame", 176, 562, 34, 40, .7), ("Header", "breath", 58, 30, 116, 60, .4)],
+                   bends=[("Rail", "flame", 39, 549, 51, 567, 45, 554, 1.3, .9), ("Rail", "flame", 185, 546, 195, 561, 190, 551, 1.1, 1),
+                          ("Rail", "flame", 171, 555, 181, 569, 176, 560, 1.1, .9), ("Header", "leaf", 42, 18, 90, 56, 66, 40, 1.6, .6)],
+                   motes=(34, 552, 22, 70, 7, 4, 3.5, .6, (120, 225, 205))),
+    "totem": dict(glows=[("Header", "breath", 60, 35, 120, 70, .35), ("Rail", "coal", 118, 558, 40, 28, .5)],
+                  bends=[("Header", "leaf", 24, 62, 58, 108, 46, 92, 1.6, .6), ("Header", "leaf", 38, 20, 80, 58, 62, 30, 1.4, .7),
+                         ("Rail", "water", 110, 500, 142, 552, 118, 526, 2.2, .5)]),
+    "zephyr": dict(glows=[("Header", "breath", 90, 30, 110, 60, .35), ("Header", "breath", 62, 95, 16, 20, .6),
+                          ("Rail", "breath", 184, 550, 16, 20, .6), ("Rail", "breath", 88, 567, 70, 30, .3)],
+                   bends=[("Header", "leaf", 50, 46, 74, 104, 62, 84, 2, .3), ("Rail", "leaf", 174, 508, 194, 558, 184, 538, 1.8, .3),
+                          ("Header", "leaf", 14, 40, 34, 112, 23, 84, 1.8, .4), ("Rail", "leaf", 6, 514, 44, 552, 24, 528, 1.5, .5)]),
 }
 
 
@@ -252,14 +272,36 @@ def lean(art, wide, by, over, hold=None, empty=False):
     return np.dstack([colour, alpha]) if art.shape[2] == 4 else colour
 
 
+# How red each theme's own thin pieces get beside their green.  Anything redder
+# that's also too blue has the key colour showing through it.
+REDDEST = {"cog": 1.45, "totem": 1.3, "voodoo": 1.05}
+
+
 def natural(colour, skin):
     """Take the last of the key colour out of a thin strand, and the green it leaves behind."""
     c = colour.copy()
-    if skin != "moonwell":   # whose flowers are meant to be purple
+    if skin in REDDEST:
+        spill = np.clip(np.minimum(c[..., 0] - c[..., 1] * REDDEST[skin], c[..., 2] - c[..., 1] * .6), 0, None)
+        c[..., 0] -= spill
+        c[..., 2] -= spill
+    if skin == "zephyr":   # sky blue and cream, never lilac
+        blue = c[..., 2] > c[..., 0] * 1.06
+        c[..., 1] = np.maximum(c[..., 1], c[..., 2] * np.where(blue, .85, .8))
+        c[..., 0] = np.where(blue, np.minimum(c[..., 0], c[..., 1] * .82), np.minimum(c[..., 0], c[..., 1] * 1.25))
+    elif skin != "moonwell":   # whose flowers are meant to be purple
         c[..., 2] = np.minimum(c[..., 2], c[..., 1] * .95)
     if skin == "tusk":
         c[..., 1] = np.minimum(c[..., 1], c[..., 0] * .8)
     c[..., 1] = np.minimum(c[..., 1], np.maximum(c[..., 0], c[..., 2]) * 1.12)
+    if skin in ("cog", "totem"):   # copper, rawhide and dry grass: brown, never scarlet or green
+        red = c[..., 0] > c[..., 1] * 1.75
+        c[..., 1] = np.where(red, c[..., 0] / 1.75, c[..., 1])
+        c[red] *= .72
+        green = (c[..., 2] < c[..., 1] * .8) & (c[..., 1] > c[..., 0] * .84)
+        c[..., 1] = np.where(green, c[..., 0] * .84, c[..., 1])
+    if skin == "totem":            # its white feathers pick up a pink cast
+        pale = c.min(-1) > 90
+        c[..., 1] = np.where(pale, np.maximum(c[..., 1], c[..., 0] * .94), c[..., 1])
     return c
 
 
@@ -341,6 +383,9 @@ def build(skin):
     if right:
         edge = lean(edge, 60, right, over)
         tucked.append((edge, WIDTH - 60, 60, 1, BODY))
+    if skin == "cog":   # its pipe stops in mid air, so it fades out instead of ending in a cut
+        high = np.clip((np.arange(edge.shape[0]) / edge.shape[0] * 608 - 468) / 46, 0, 1)
+        edge[:, :round(edge.shape[1] * 50 / 60), 3] *= high[:, None]
     blp(out / "Edge.blp", edge, True)
     foot = slice(-round(16 * colour.shape[0] / BODY), None)
     bar = resize_alpha(colour[foot, :side.start], alpha[foot, :side.start], 512, 32)
@@ -490,7 +535,7 @@ def lua(results):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.parse_args()
-    with ProcessPoolExecutor(4) as pool:
+    with ProcessPoolExecutor(6) as pool:
         results = dict(pool.map(build, SKINS))
     lights()
     (ROOT / "src" / "SkinArt.lua").write_text(lua(results), encoding="utf-8")
