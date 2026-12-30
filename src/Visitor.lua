@@ -76,9 +76,11 @@ local KINDS = {
         local shake = t > 0.55 and 9 * exp(-6 * (t - 0.55)) * sin((t - 0.55) * 46) * smooth((1.5 - t) / 0.3) or 0
         return 64 * (1 - at), 30 * (1 - at) * at * 2, 24 - 720 * (1 - at) + shake, smooth(t * 9)
     end },
-    castle = { cell = 6, time = 1.7, move = function(t)
+    -- A footman's shield, thrown in spinning.
+    castle = { cell = 6, time = 1.9, move = function(t)
         local at = min(1, t / 0.9)
-        return 48 * (1 - at), 30 * 4 * at * (1 - at) * 0.8, 18 + 200 * (1 - smooth(at)) + 7 * exp(-4 * t) * sin(t * 14) * (1 - smooth(t / 1.7)), smooth(t * 8)
+        local rock = t > 0.9 and 13 * exp(-3.6 * (t - 0.9)) * sin((t - 0.9) * 15) * smooth((1.9 - t) / 0.3) or 0
+        return 60 * (1 - at), 26 * 4 * at * (1 - at) * 0.8, rock - 360 * (1 - at), smooth(t * 8)
     end },
     cog = { cell = 7, time = 1.9, move = function(t)
         local x = 62 * (1 - smooth(t / 1.6)) - 3 * sin(pi * smooth((t - 1.2) / 0.7))
