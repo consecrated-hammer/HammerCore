@@ -7,6 +7,7 @@ and HammerCore uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Search boxes have a small x to clear them.
 - Section headings are a little larger, with a line fading out beside them. Buttons inside a settings row are quieter, so they no longer look like headings. `UI.ActionRow` makes a row with a label and a button.
 - Addons can choose which settings page the minimap button opens with `minimap.page`. Without it, settings still open on the last page you used.
 - Painted window themes for addons that opt in: Ivy, Moonwell, Stable, Forge, Crypt, Tusk, Castle, Cog, Voodoo, Totem and Zephyr, plus Plain. Players pick one from the Theme dropdown at the bottom of the settings window, and it changes on the spot, previews and all. On WoW Forever it matches your character's race until you pick, and every race has its own. **Random** changes it every time you open settings.

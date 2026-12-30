@@ -204,6 +204,8 @@ read-only box with the URL selected for Ctrl+C.
 A page can add `headerAction = { text = string or fn, onClick, hint }` for its
 own button in the header, and `HC.spec.onSettingsShown` runs when settings
 open. `UI.CloseButton(parent, onClick, size)` is the header's X.
+`UI.ClearButton(box, onClear)` puts a small x in a search box while it has text;
+call it after setting the box's scripts.
 
 `HC.Bindings.Page(panel, y, spec)` is the shared Key Bindings page: bound
 items on the left with their key and a remove button, the pool on the right

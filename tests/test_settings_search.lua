@@ -141,6 +141,16 @@ do
     equal(box:GetText(), "", "Esc clears the text")
     equal(results:IsShown(), false, "Esc closes the results")
 
+    equal(box.clear:IsShown(), false, "no x on an empty box")
+    box:SetText("desat")
+    box.scripts.OnTextChanged(box, true)
+    equal(box.clear:IsShown(), true, "an x once there's text")
+    equal(box.clear:GetFrameLevel() > HC.Settings.searchDismiss:GetFrameLevel(), true, "within reach over the open results")
+    wow.Click(box.clear)
+    equal(box:GetText(), "", "the x clears the text")
+    equal(results:IsShown(), false, "and closes the results")
+    equal(box.clear:IsShown(), false, "and goes")
+
     box:SetText("play")
     box.scripts.OnTextChanged(box, true)
     box.scripts.OnEnterPressed(box)

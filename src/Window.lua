@@ -991,7 +991,7 @@ function Settings:CreateSearch(header)
     box:SetPoint("TOPRIGHT", header, "TOPRIGHT", self.toolRight, self.toolTop)
     box:SetAutoFocus(false)
     box:SetFontObject(ChatFontNormal)
-    box:SetTextInsets(8, 8, 0, 0)
+    box:SetTextInsets(8, 24, 0, 0)
     if box.SetMaxLetters then box:SetMaxLetters(60) end
     T.Surface(box, "field", "edge")
     local placeholder = UI.FontString(box, "GameFontHighlightSmall", "muted")
@@ -1011,7 +1011,12 @@ function Settings:CreateSearch(header)
     results:SetClampedToScreen(true)
     results:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", 0, -4)
     T.Surface(results, "menu", "menuEdge")
-    results:SetScript("OnHide", function() dismiss:Hide() end)
+    results:SetScript("OnHide", function()
+        dismiss:Hide()
+        if not box.clear then return end
+        box.clear:SetFrameStrata(box:GetFrameStrata())
+        box.clear:SetFrameLevel(box:GetFrameLevel() + 1)
+    end)
     dismiss:SetScript("OnClick", function()
         results:Hide()
         if box.ClearFocus then box:ClearFocus() end
@@ -1030,6 +1035,7 @@ function Settings:CreateSearch(header)
     end)
     box:SetScript("OnEscapePressed", function() Settings:ClearSearch() end)
     box:SetScript("OnEditFocusGained", function() Settings:UpdateSearch() end)
+    UI.ClearButton(box, function() Settings:ClearSearch() end)
     UI.AttachHint(box, "Settings search", "Find a setting by name. Enter opens the first match.")
     self.searchBox, self.searchResults, self.searchDismiss = box, results, dismiss
     return box
@@ -1080,6 +1086,9 @@ function Settings:UpdateSearch()
     results:SetSize(width, math.max(1, #matches) * 24 + inset * 2)
     self.searchDismiss:Show()
     results:Show()
+    -- Above the sheet that catches clicks outside the results.
+    box.clear:SetFrameStrata("FULLSCREEN_DIALOG")
+    box.clear:SetFrameLevel(201)
 end
 
 function Settings:PickSearch(match)
@@ -1093,6 +1102,7 @@ function Settings:ClearSearch()
     if self.searchResults then self.searchResults:Hide() end
     if (box:GetText() or "") ~= "" then box:SetText("") end
     box.placeholder:Show()
+    box.clear:Hide()
     if box.ClearFocus then box:ClearFocus() end
 end
 

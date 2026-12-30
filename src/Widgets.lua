@@ -992,6 +992,39 @@ function UI.CompactMultiSelect(parent, label, hint, x, y, width, spec)
     return button, y - 45
 end
 
+-- A small x at the end of a search box, there while the box has text in it.
+-- Call it after setting the box's own scripts: it hooks OnTextChanged.
+-- onClear replaces the usual clearing of the text and focus.
+function UI.ClearButton(box, onClear)
+    local clear = CreateFrame("Button", nil, box)
+    clear:SetSize(20, 20)
+    clear:SetPoint("RIGHT", -3, 0)
+    local strokes = {}
+    local function tint(colour)
+        for _, stroke in ipairs(strokes) do T.Fill(stroke, colour) end
+    end
+    for index, angle in ipairs({ 0.785, -0.785 }) do
+        local stroke = clear:CreateTexture(nil, "OVERLAY")
+        stroke:SetSize(11, 1.5)
+        stroke:SetPoint("CENTER")
+        if stroke.SetRotation then stroke:SetRotation(angle) end
+        strokes[index] = stroke
+    end
+    tint("muted")
+    local function paint() clear:SetShown((box:GetText() or "") ~= "") end
+    clear:SetScript("OnEnter", function() tint("text") end)
+    clear:SetScript("OnLeave", function() tint("muted") end)
+    clear:SetScript("OnHide", function() tint("muted") end)
+    clear:SetScript("OnClick", function()
+        if onClear then onClear() else box:SetText(""); box:ClearFocus() end
+        paint()
+    end)
+    box:HookScript("OnTextChanged", paint)
+    paint()
+    box.clear = clear
+    return clear
+end
+
 -- A searchable list for large catalogues such as the client's emotes.
 -- It is as tall as its entries, up to PICKER_ROWS, and scrolls beyond that.
 -- Only the rows near the ones on screen exist, so a list can hold thousands.
@@ -1015,7 +1048,7 @@ function UI.SearchPicker(panel, label, hint, y, spec, width, offset)
     local function render() button:SetText(labelFor(spec.get())) end
     local list, dismiss, rows, first
     local found = {}
-    local place
+    local place, populate
     local function ensure()
         if list then return end
         dismiss = CreateFrame("Button", nil, UIParent)
@@ -1034,9 +1067,11 @@ function UI.SearchPicker(panel, label, hint, y, spec, width, offset)
         search:SetPoint("TOPLEFT", 8, -8)
         search:SetAutoFocus(false)
         search:SetFontObject(ChatFontNormal)
-        search:SetTextInsets(6, 6, 0, 0)
+        search:SetTextInsets(6, 24, 0, 0)
         T.Surface(search, "rail", "edge")
         search:SetScript("OnEscapePressed", function() list:Hide() end)
+        search:SetScript("OnTextChanged", function() populate() end)
+        UI.ClearButton(search, function() search:SetText(""); search:SetFocus() end)
         local scroll = CreateFrame("ScrollFrame", nil, list, "UIPanelScrollFrameTemplate")
         scroll:SetPoint("TOPLEFT", 6, -40)
         scroll.scrollBarHideable = true -- Blizzard's own switch for a short list
@@ -1086,7 +1121,7 @@ function UI.SearchPicker(panel, label, hint, y, spec, width, offset)
             if entry then entry:SetShown(item ~= nil) end
         end
     end
-    local function populate()
+    function populate()
         local query = (list.search:GetText() or ""):lower()
         found = {}
         for _, item in ipairs(spec.items()) do
@@ -1106,7 +1141,6 @@ function UI.SearchPicker(panel, label, hint, y, spec, width, offset)
     button:SetScript("OnClick", function(self)
         ensure()
         if list:IsShown() then list:Hide(); return end
-        list.search:SetScript("OnTextChanged", populate)
         list.search:SetText("")
         populate()
         list:ClearAllPoints()
