@@ -22,6 +22,7 @@
     <Script file="Dialog.lua"/>
     <Script file="AddonsData.lua"/>
     <Script file="MoreAddons.lua"/>
+    <Script file="Visitor.lua"/>
     <Script file="Menu.lua"/>
     <Script file="Profiles.lua"/>
     <Script file="AutoSwitch.lua"/>

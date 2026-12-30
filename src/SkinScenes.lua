@@ -701,8 +701,8 @@ Scene.Themes.totem = {
 
 ---------------------------------------------------------------- Tusk
 
-local FIRE = { 105, 581 }
-local LOGS = { { 99, 577, -14 }, { 113, 578, 13 }, { 105, 573, 5 }, { 106, 580, -3 } }
+local FIRE = { 106.5, 576 }
+local LOGS = { { 101, 572, -14 }, { 113, 572.5, 13 }, { 106, 568, 5 }, { 107, 574, -3 } }
 
 -- Sparks thrown up from the fire.
 local function sparks(scene, id, s, count, reach, wide)
@@ -734,11 +734,8 @@ local function flames(scene, t, size, lean, alpha)
     end
 end
 
--- Someone sitting by the fire, out of the dark and back into it.
-local function sitter(scene, one, two, x, alpha, swap, tilt, breath)
-    Put(scene, "sitter1", one, 4, x, 594, alpha * (1 - smooth((swap - 0.55) / 0.35)), tilt, 1, breath)
-    Put(scene, "sitter2", two, 4, x, 594, alpha * smooth(swap / 0.55), tilt, 1, breath)
-end
+-- When each shot is loosed, where it lands, which way it flies and how big it is.
+local SHOTS = { { 0.5, 160, 588, 1, 0.62 }, { 2.1, 48, 590, -1, 0.72 }, { 3.7, 176, 584, 1, 0.6 }, { 5.2, 70, 590, -1, 0.75 }, { 6.2, 130, 592, 1, 0.9 } }
 
 local function dust(scene, id, x, s)
     if s < 0 or s > 1 then return end
@@ -775,49 +772,84 @@ Scene.Themes.tusk = {
         end
         local flare = s > 0.45 and 0.22 * exp(-1.8 * (s - 0.45)) or 0
         local size = (0.1 + 0.95 * fill ^ 0.85) * min(1, fill * 12) * left + flare + 0.05 * scene.stir + (scene.swell or 0)
-        size = max(0, size * (1 - (scene.dim or 0)))
+        -- It jumps to the war drums, two beats and a rest.
+        local bar = t % 1.6
+        local drum = exp(-7 * bar) + (bar > 0.4 and exp(-7 * (bar - 0.4)) or 0)
+        size = max(0, size + 0.1 * drum * fill * left)
         flames(scene, t, size, scene.gust or 0, min(1, size * 7))
         local flicker = 0.9 + 0.06 * sin(t * 9) + 0.04 * sin(t * 14.3)
         Glow(scene, "fire", 0, FIRE[1], FIRE[2] - 16 * size, 80 + 90 * size, 40 + 100 * size, min(0.6, 0.55 * size) * flicker, 1, 0.45, 0.15)
-        scene.swell, scene.dim, scene.gust = nil, nil, nil
+        scene.swell, scene.gust = nil, nil
     end,
     endings = {
-        -- A wolf comes in to the light, and sings.
+        -- A war wolf stalks in to the light, snarls, and calls the pack.
         wolf = function(scene, e)
-            local shown = smooth((e - 0.6) / 1.1) * (1 - smooth((e - 7.6) / 1))
-            local howl = max(window(e, 2.3, 4.6, 0.35), window(e, 5, 7.2, 0.35))
-            sitter(scene, "sit", "howl", 50, shown, howl, howl * sin(e * 9) * 0.6, 1 + 0.015 * sin(e * 2.4) + 0.012 * howl)
+            local shown = smooth((e - 0.4) / 0.8) * (1 - smooth((e - 8.2) / 0.9))
+            local howl = max(window(e, 3.2, 5.2, 0.3), window(e, 5.7, 7.7, 0.3))
+            local stalk = smooth((e - 0.4) / 1.8)
+            local snarl = window(e, 1.9, 3.1, 0.2)
+            local x = 60 - 26 * (1 - stalk) + 0.7 * snarl * sin(e * 47)
+            local y = 594 - 1.2 * math.abs(sin(e * 7)) * (1 - stalk)
+            local breath = 1 + 0.012 * sin(e * 2.6) + 0.012 * howl
+            Put(scene, "snarl", "snarl", 4, x, y, shown * (1 - smooth((howl - 0.55) / 0.35)), 1.5 * snarl, 1, breath)
+            Put(scene, "howl", "howl", 4, x, y, shown * smooth(howl / 0.55), howl * sin(e * 9) * 0.5, 1, breath)
+            scene.swell = 0.14 * howl
+            sparks(scene, "call", e - 3.4, 14, 1, 50)
+            sparks(scene, "pack", e - 5.9, 14, 1, 50)
         end,
-        -- Spirits of the fire dance round it.
-        spirits = function(scene, e)
-            local shown = smooth((e - 0.6) / 1) * (1 - smooth((e - 7.4) / 1.2))
-            scene.swell = 0.12 * shown
-            for index = 1, 3 do
-                local a = index * 2 * pi / 3 + e * 1.25
-                local near = cos(a)
-                local x = FIRE[1] + 60 * sin(a) * smooth((e - 0.4) / 1.6)
-                local y = 534 + 10 * near - 5 * math.abs(sin(e * 3.4 + index)) + 26 * (1 - shown)
-                local beat = e * 1.1 + index
-                local pose, mix = floor(beat) % 4, smooth((beat % 1 - 0.7) / 0.3)
-                local order = { "dance1", "dance2", "dance3", "dance2" }
-                local big = (1.08 + 0.2 * near) * (0.4 + 0.6 * shown)
-                for step = 0, 1 do
-                    local name = order[(pose + step) % 4 + 1]
-                    Put(scene, "dancer" .. index .. name, name, near > 0 and 5 or 0, x, y,
-                        shown * (0.8 + 0.2 * near) * (step == 0 and 1 - mix or mix), 7 * sin(e * 2.5 + index), big)
+        -- An axe comes down out of the dark and bites into the dirt.
+        axe = function(scene, e)
+            local s = e - 0.7
+            if s > 0 then
+                local f = min(1, s / 0.55)
+                local hit = s - 0.55
+                local shake = hit > 0 and 5 * exp(-5 * hit) * sin(hit * 42) or 0
+                Put(scene, "axe", "axe", 5, 150 + 60 * (1 - f), 592 - 215 * (1 - f * f), smooth(s * 9) * (1 - smooth((e - 8) / 1.2)),
+                    112 - 400 * (1 - f) + shake, 1, 1, 594)
+                if hit > 0 then
+                    scene.gust = -4 * exp(-2.5 * hit) * cos(hit * 9)
+                    scene.swell = 0.3 * exp(-1.6 * hit)
+                    for index = 1, 8 do
+                        dust(scene, "dust" .. index, 150 + (index - 4.5) * (5 + 13 * hit), hit / (0.9 + 0.5 * scatter(index, 71)))
+                    end
+                    Glow(scene, "clash", 6, 150, 586, 70, 40, exp(-7 * hit), 1, 0.7, 0.35)
+                    sparks(scene, "bite", hit, 18, 1.1, 90)
+                    -- Firelight runs along the edge now and then.
+                    for index = 1, 2 do
+                        Glow(scene, "gleam" .. index, 6, 150 + 14 * sin(e * 1.5), 585, 20, 9, 0.6 * window(hit, 1.4 * index, 1.4 * index + 1, 0.4), 1, 0.75, 0.45)
+                    end
                 end
-                Glow(scene, "warm" .. index, near > 0 and 4 or -1, x, y, 60, 90, 0.3 * shown, 1, 0.5, 0.15)
             end
         end,
-        -- A boar goes straight past, then thinks better of it.
+        -- The clan's banner is driven in, and catches the wind.
+        banner = function(scene, e)
+            local shown = smooth((e - 0.5) / 0.4) * (1 - smooth((e - 8.2) / 1))
+            local f = min(1, max(0, (e - 0.5) / 0.6))
+            local hit = e - 1.1
+            local wind = max(window(e, 2, 4.6, 0.8, 0.9), window(e, 5.4, 8.6, 0.8, 0.9))
+            local lean = (hit > 0 and 3 * exp(-4 * hit) * sin(hit * 30) or 0) + wind * (1 + 0.8 * sin(e * 3.1))
+            local x, y = 62, 594 - 34 * (1 - f * f)
+            Put(scene, "hang", "hang", -1, x, y, shown * (1 - smooth((wind - 0.5) / 0.4)), lean)
+            Put(scene, "fly", "fly", -1, x, y, shown * smooth(wind / 0.5), lean, 1 + 0.03 * wind * sin(e * 5.3))
+            scene.gust = 2.6 * wind * (1 + 0.3 * sin(e * 4))
+            scene.swell = 0.16 * wind + (hit > 0 and 0.2 * exp(-2 * hit) or 0)
+            for index = 1, 5 do dust(scene, "dust" .. index, x + (index - 3) * (6 + 8 * max(0, hit)), hit / (0.8 + 0.4 * scatter(index, 72))) end
+            -- And blows embers off the fire.
+            for index = 1, 14 do
+                local age = (e * 0.55 + scatter(index, 73)) % 1
+                Glow(scene, "ember" .. index, 6, FIRE[1] + 95 * age, FIRE[2] - 14 - 70 * scatter(index, 74) * age - 5 * sin(age * 9 + index), 5, 5,
+                    wind * smooth(age * 8) * (1 - age), 1, 0.6, 0.2)
+            end
+        end,
+        -- A war boar goes straight past, then comes round again.
         boar = function(scene, e)
             local function at(s)
                 if s < 0 then return end
-                if s < 2.2 then return -55 + 150 * s, 1 end
-                if s > 3.6 then return 275 - 165 * (s - 3.6), -1 end
+                if s < 2.2 then return -65 + 155 * s, 1 end
+                if s > 3.6 then return 285 - 170 * (s - 3.6), -1 end
             end
             local x, way = at(e - 0.9)
-            if x and x > -60 and x < 280 then
+            if x and x > -70 and x < 290 then
                 local beat = 0.5 - 0.5 * cos(e * 2 * pi * 2.5)
                 local y = 594 - 4 * math.abs(sin(e * pi * 2.5))
                 Put(scene, "boar1", "boar1", 5, x, y, 1 - smooth((beat - 0.45) / 0.3), -2 * way, way, 1)
@@ -827,39 +859,37 @@ Scene.Themes.tusk = {
             for index = 1, 12 do
                 local age = (e * 9 + index) % 12 / 12
                 local px, side = at(e - 0.9 - age)
-                if px then dust(scene, "dust" .. index, px - 36 * side, age) end
+                if px then dust(scene, "dust" .. index, px - 44 * side, age) end
             end
             sparks(scene, "brush", e - 2, 14, 0.8, 60)
             sparks(scene, "again", e - 5.5, 14, 0.8, 60)
         end,
-        -- A peon keeps watch.  Mostly.
-        peon = function(scene, e)
-            local shown = smooth((e - 0.5) / 1) * (1 - smooth((e - 8) / 0.9))
-            local nod = max(window(e, 2.3, 3.5, 0.5, 0.12), smooth((e - 4.3) / 0.6))
-            local start = window(e, 3.45, 3.9, 0.1, 0.3)
-            local deep = smooth((e - 4.6) / 1)
-            scene.dim = 0.5 * deep
-            sitter(scene, "awake", "asleep", 48, shown, nod, 1.6 * nod * sin(e * 1.7) - 2 * start, 1 + (0.012 + 0.018 * deep) * sin(e * 2.3) + 0.03 * start)
-        end,
-        -- The fire goes up like a celebration.
-        sparks = function(scene, e)
-            scene.swell = 0.3 * window(e, 0.5, 2, 0.4, 0.9)
-            sparks(scene, "fount", e - 0.7, 26, 1.5, 90)
-            for shell = 1, 4 do
-                local s = e - 0.8 - 1.2 * shell
-                local x, y = 107 + ({ -42, 38, -8, 52 })[shell], 440 + ({ 4, 18, -10, 40 })[shell]
-                if s > -0.8 and s < 0 then
-                    local f = 1 + s / 0.8
-                    Glow(scene, "shell" .. shell, 6, FIRE[1] + (x - FIRE[1]) * f, FIRE[2] - 20 + (y - FIRE[2] + 20) * (1 - (1 - f) ^ 2), 7, 12, 0.9, 1, 0.75, 0.35)
-                elseif s >= 0 and s < 2 then
-                    Glow(scene, "flash" .. shell, 5, x, y, 90, 90, 0.5 * exp(-4 * s), 1, 0.6, 0.25)
-                    for index = 1, 16 do
-                        local a, luck = index * pi / 8 + shell, scatter(index, 60 + shell)
-                        local reach = (18 + 22 * luck) * (1 - exp(-2.6 * s))
-                        local size = 6.5 + 3 * luck
-                        Glow(scene, "burst" .. shell .. "." .. index, 6, x + reach * cos(a), y + reach * sin(a) + 9 * s * s, size, size,
-                            (1 - smooth(s / 2)) * (0.75 + 0.25 * sin(e * 22 + index)), 1, 0.5 + 0.3 * luck, 0.2)
+        -- The siege begins.
+        siege = function(scene, e)
+            for index, shot in ipairs(SHOTS) do
+                local s = e - shot[1]
+                if s > 0 and s < 1 then
+                    -- Over in an arc, nose first.
+                    local way = shot[4]
+                    local x = shot[2] - way * 190 * (1 - s)
+                    local y = shot[3] - 120 * (1 - s * s)
+                    Glow(scene, "lit" .. index, 4, x, y, 90, 70, 0.4 * smooth(s * 6), 1, 0.45, 0.12)
+                    Put(scene, "rock" .. index, "rock", 5, x, y, smooth(s * 8), way * math.deg(math.atan(240 * s / 190)), way * shot[5], shot[5])
+                end
+                local hit = s - 1
+                if hit > 0 and hit < 2.4 then
+                    local x, y = shot[2], shot[3]
+                    Glow(scene, "blast" .. index, 6, x, y - 6, 120 * shot[5] + 50 * hit, 80 * shot[5] + 40 * hit, 0.95 * exp(-3.2 * hit), 1, 0.55, 0.2)
+                    for bit = 1, 12 do
+                        local a, luck = pi * (bit - 0.5) / 12, scatter(bit, 80 + index)
+                        local reach = (26 + 44 * luck) * shot[5] * (1 - exp(-2.4 * hit))
+                        local size = 5 + 3 * luck
+                        Glow(scene, "shard" .. index .. "." .. bit, 6, x + reach * cos(a), min(594, y - reach * sin(a) + 26 * hit * hit), size, size,
+                            1 - smooth(hit / (1 + luck)), 1, 0.5 + 0.25 * luck, 0.2)
                     end
+                    for bit = 1, 3 do dust(scene, "smoke" .. index .. "." .. bit, x + (bit - 2) * (8 + 14 * hit), hit / 1.8) end
+                    scene.gust = (scene.gust or 0) + 5 * exp(-3 * hit) * sin(hit * 14)
+                    scene.swell = (scene.swell or 0) + 0.18 * exp(-2.5 * hit)
                 end
             end
         end,

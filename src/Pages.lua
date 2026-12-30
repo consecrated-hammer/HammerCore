@@ -72,6 +72,11 @@ Pages.visibility.build = function(panel, y)
             "Switch to a holiday's own theme while it's on, then back to yours. Winter Veil runs from 15 December to 2 January.", y,
             HC.Skin.SeasonalOn, HC.Skin.SetSeasonal)
     end
+    if HC.Visitor then
+        _, y = UI.Check(panel, "More addons visitor",
+            "Something small from your theme turns up beside More addons when there's an addon you haven't seen there. Opening the page sends it away.", y,
+            HC.Visitor.On, HC.Visitor.SetOn)
+    end
     if HC.spec.previewDock then
         _, y = UI.Check(panel, "Snap preview to settings",
             "Drag the preview near a settings edge to attach it. Drag away to detach. Attached previews follow this window.", y,

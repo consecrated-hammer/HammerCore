@@ -658,6 +658,7 @@ function Settings:Create()
             button.Text:SetJustifyH("LEFT")
             button.unreadBadge = badge
         end
+        if HC.Visitor and spec == HC.Pages.moreAddons then HC.Visitor.Attach(button, railInset + 6) end
         self.buttons[name] = button
         railY = railY - 32
     end
@@ -690,6 +691,7 @@ function Settings:Create()
 
     frame:SetScript("OnShow", function()
         Settings:Select(Settings.selected)
+        if HC.Visitor then HC.Visitor:Arrive() end
         if HC.spec.onSettingsShown then HC.spec.onSettingsShown() end
         Settings:RefreshHeaderAction()
     end)
@@ -796,6 +798,7 @@ function Settings:Select(name, tab)
     local opened = HC.Pages and HC.Pages.whatsNew and name == HC.Pages.whatsNew.name
     if opened then HC.WhatsNew:MarkPageSeen() end
     self:RefreshBadges(opened)
+    if HC.Visitor and name == HC.Pages.moreAddons.name and self.window:IsShown() then HC.Visitor:Opened() end
     for pageName, page in pairs(self.pages) do
         local active = pageName == name
         page:SetShown(active)

@@ -427,6 +427,10 @@ the holiday aside until next year, and **Seasonal themes** turns them all off.
 - `src/SkinLife.lua` adds the movement: glows, flames and leaves that bend, and
   drifting sparks. `LIFE` in `tools/build_skins.py` says what moves and where.
   It runs only while the window is open, and **Theme effects** turns it off.
+- `Visitor.lua` puts something small from the theme beside More addons until the
+  player has opened that page, and again when the list gains an addon. Its pictures
+  are in `Textures/Visitors.blp`, built from `art/visitors.webp` by
+  `tools/build_visitors.py`. A new theme needs a picture there and an entry in `KINDS`.
 - `src/SkinScene.lua` runs what builds up at the foot of the menu: the timing,
   clicking and shuffling every theme shares, and drawing for the painted scenes.
 - `src/SkinScenes.lua` has the Moonwell, Forge, Crypt, Totem, Tusk, Voodoo and Winter Veil scenes. Add a function
