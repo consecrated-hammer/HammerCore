@@ -65,10 +65,14 @@ TUCK = 14   # units a post carries on up behind the header frame
 #        bottom), the same point in the sheet in pixels, pixels a unit, then two numbers:
 #        gear: degrees a second. needle: resting angle, seconds a cycle. swing: degrees, pace.
 #        drift: how far, seconds a cycle. rise: a puff, how far up, seconds; list it twice in a
-#        row and the two take turns. fall: a leaf coming down now and then, how far, seconds; list
-#        two in a row, one each side, and they take turns. wisp: a light that wanders, added
-#        over the art, degrees a second, seconds behind the others on its path.
+#        row and the two take turns. wisp: a light that wanders, added over the art, degrees a
+#        second, seconds behind the others on its path.
 #        Later parts are drawn over earlier ones. The box must hold the part however far it turns.
+# heap: leaves that drop off the vines and pile up (src/SkinHeap.lua), read from the same sheet.
+#        scale: pixels a unit. leaves: each one's middle in the sheet, then where its stem ends
+#        from there, in units. vines: where stems hang from. floor: the hollow they settle in,
+#        left to right. fox: its two pictures in the sheet, where it stands, width, height.
+#        caps: each toadstool's middle, foot, width, height and picture.
 # motes: x, y and width they start from, how far they rise, seconds, how many, size, strength, colour.
 LIFE = {
     "ivy": dict(glows=[("Header", "breath", 48, 12, 92, 56, .5), ("Rail", "breath", 37, 562, 60, 64, .6),
@@ -89,9 +93,14 @@ LIFE = {
                         ("Header", "swing", 56.2, 25.1, -19.4, -7.1, 20.7, 28.6, 166.8, 130.6, 2, 11, 1.4),
                         ("Header", "swing", 25.1, 44.3, -22.3, -8.7, 19.7, 30.1, 441.1, 27.3, 2, 11, 1.6),
                         ("Header", "swing", 11.9, 68.1, -13.9, -3.5, 15.9, 28.2, 135.2, 214.3, 2, 10, 1.3),
-                        ("Header", "swing", 986.2, 1.3, -34.7, -7.0, 28.2, 33.1, 202.5, 26.6, 2, 9, 1.2),
-                        ("Rail", "fall", 187, 458, -17, -17, 17, 17, 120, 421, 2.1, 112, 26),
-                         ("Rail", "fall", 24, 452, -17, -17, 17, 17, 370, 421, 2.1, 116, 26)],
+                        ("Header", "swing", 986.2, 1.3, -34.7, -7.0, 28.2, 33.1, 202.5, 26.6, 2, 9, 1.2)],
+                heap=dict(scale=2.1, leaves=[(51, 423, 3.8, -14.0), (153, 423, -12.6, -10.3), (255, 423, -15.7, -2.3), (357, 423, 12.0, -10.5), (459, 423, 4.0, -14.5)],
+                          vines=[(15, 397), (207, 424), (13.5, 429), (203, 453), (14, 445), (207, 398)],
+                          floor=[(40, 505), (60, 533), (80, 555), (112, 573), (135, 563), (155, 546), (170, 526), (180, 505)],
+                          fox=dict(open=(520, 4, 670, 204), shut=(676, 4, 826, 204), y=542, wide=63, tall=84),
+                          caps=[(96, 562, 17, 46, (520, 230, 552, 318)), (124, 567, 36, 24, (558, 230, 636, 282)),
+                                (146, 556, 30, 32, (642, 230, 707, 300)), (72, 551, 12, 32, (520, 230, 552, 318)),
+                                (164, 540, 24, 16, (558, 230, 636, 282))]),
                 motes=(24, 566, 40, 70, 9, 5, 5, .7, (120, 235, 220))),
     "stable": dict(glows=[("Rail", "flame", 178, 543, 62, 66, .42)],
                    bends=[("Header", "leaf", 60, 3, 100, 42, 77, 33, 1.5, .6)],
@@ -471,6 +480,11 @@ def build(skin):
     blp(out / "Bar.blp", bar, True)
 
     colour, alpha = unkey(strands)
+    if skin in WOOD:   # the pink its thin stem and small leaves picked up from the key, to bark
+        w = np.clip((colour[..., 0] / np.maximum(colour[..., 1], 1) - 1.1) / .3, 0, 1)[..., None]
+        colour = colour * (1 - w) + grey(colour)[..., None] * np.array([1.25, 1.02, .5]) * w
+        colour[..., 1] = np.minimum(colour[..., 1], colour[..., 0] * 1.25)
+        colour[..., 2] = np.minimum(colour[..., 2], colour[..., 1] * .6)
     if skin in LEAN:
         colour = natural(colour, skin)
     per = colour.shape[1] / WIDTH
@@ -547,16 +561,23 @@ def moving(skin, out):
     art = np.asarray(Image.open(MASTERS / f"{skin}-parts.webp").convert("RGBA")).astype(float)
     high, wide = art.shape[:2]
     for name, kind, _, _, left, top, right, bottom, u, v, scale, amount, _ in LIFE[skin]["moving"]:
-        if kind == "fall":   # tipping towards you reads further up and down the sheet
-            top, bottom = top / .64, bottom / .64
         # as far as the box reaches when turned: past the sheet would show
-        most = np.radians(amount if kind == "swing" else 12 if kind == "rise" else 40 if kind == "fall" else 180)
+        most = np.radians(amount if kind == "swing" else 12 if kind == "rise" else 180)
         for angle in np.linspace(-most, most, 73):
             for x in (left, right):
                 for y in (top, bottom):
                     across = u + (x * np.cos(angle) + y * np.sin(angle)) * scale
                     down = v + (y * np.cos(angle) - x * np.sin(angle)) * scale
                     assert 0 <= across <= wide and 0 <= down <= high, (skin, kind, u, v, "turns off its sheet")
+    heap = LIFE[skin].get("heap")
+    for u, v, *_ in heap["leaves"] if heap else ():
+        # Turned right round and tipped towards you, a leaf reads this far (HALF and THIN in SkinHeap.lua).
+        across, down = 17 * 2 ** .5 * heap["scale"], 17 * 2 ** .5 * heap["scale"] / .57
+        assert 0 <= u - across and u + across <= wide and 0 <= v - down and v + down <= high, (skin, u, v, "off its sheet")
+        seen = art[round(v - down):round(v + down) + 1, round(u - across):round(u + across) + 1, 3] > 60
+        y, x = np.nonzero(seen)
+        far = np.hypot(x + round(u - across) - u, y + round(v - down) - v).max() / heap["scale"]
+        assert far <= 17, (skin, u, v, "is cut off, or sees its neighbour", far)
     blp(out / "Parts.blp", art, True)
     return wide, high
 
@@ -610,6 +631,12 @@ def lights():
 def ratio(text, background): return (float(luminance(text)) + .05) / (background + .05)
 
 
+def table(value):
+    if isinstance(value, dict):
+        return "{ " + ", ".join(f"{k} = {table(v)}" for k, v in value.items()) + " }"
+    return "{ " + ", ".join(map(table, value)) + " }" if isinstance(value, (list, tuple)) else f"{value:g}"
+
+
 def lua(results):
     lines = ["-- Written by tools/build_skins.py. Don't edit by hand.", "local HC = select(2, ...).HammerCore", "", "HC.SkinArt = {"]
     colour = lambda c: "{ " + ", ".join(f"{v / 255:.3f}" for v in c) + " }"
@@ -627,6 +654,8 @@ def lua(results):
         for field in ("glows", "bends", "moving"):
             lines += [f"        {field} = {{", *(f"            {{ {listed(v)} }}," for v in life.get(field, ())), "        },"]
         lines += [f"        sheet = {{ {r['sheet'][0]}, {r['sheet'][1]} }},"] if r["sheet"] else []
+        if "heap" in life:
+            lines += ["        heap = {", *(f"            {k} = {table(v)}," for k, v in life["heap"].items()), "        },"]
         if "motes" in life:
             lines += [f"        motes = {{ {listed(life['motes'][:-1])}, {colour(life['motes'][-1])} }},"]
         lines += ["    },"]

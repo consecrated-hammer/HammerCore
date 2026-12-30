@@ -4,7 +4,7 @@ local Skin = HC.Skin
 
 -- Small movements in the painted themes: flames flicker and lean, coals glow,
 -- leaves sway, water ripples, gears turn, chimes swing and a few sparks drift
--- up.  Leaves fall, and a wisp wanders.  What moves and where comes from LIFE in
+-- up.  A wisp wanders, and Ivy's leaves drop and pile up (SkinHeap.lua).  What moves and where comes from LIFE in
 -- tools/build_skins.py.
 --
 -- Most of it lies over the still art.  Gears, needles and hanging things are cut
@@ -58,17 +58,17 @@ local function scatter(a, b)
     local v = sin(a * 12.9898 + b * 78.233) * 43758.5453
     return v - floor(v)
 end
+Life.Scatter = scatter
 
-local LAYER = { Header = { "BACKGROUND", -7, "BORDER", 1 }, Rail = { "BACKGROUND", -7, "BORDER", 1 },
-    Edge = { "ARTWORK", 1, "ARTWORK", 2 } }
-
--- How far a cut-out part has turned just now, in degrees clockwise, then how far
--- it has moved right and down, its strength, and how much of its height shows as
--- it tips towards you.  Without a time it's at rest.
+-- From 0 to 1, easing in and out.
 local function smooth(x)
     x = math.max(0, math.min(1, x))
     return x * x * (3 - 2 * x)
 end
+Life.Smooth = smooth
+
+local LAYER = { Header = { "BACKGROUND", -7, "BORDER", 1 }, Rail = { "BACKGROUND", -7, "BORDER", 1 },
+    Edge = { "ARTWORK", 1, "ARTWORK", 2 } }
 
 -- A gust crosses the window from the left, so things further right catch it later.
 local function gust(t, x)
@@ -76,6 +76,8 @@ local function gust(t, x)
     return 0.5 + 0.3 * sin(t * 0.47) + 0.2 * sin(t * 1.13 + 1)
 end
 
+-- How far a cut-out part has turned just now, in degrees clockwise, then how far
+-- it has moved right and down, and its strength.  Without a time it's at rest.
 local TURN = {
     gear = function(t, part) return t and t * part.a % 360 or 0 end,
     -- Pressure builds in fits and starts, then the valve lets it go.
@@ -112,32 +114,6 @@ local TURN = {
         local at = (t / part.b + part.index * 0.5) % 1
         return 9 * sin(at * 5 + part.index), 4 * at * sin(t * 0.8 + part.index), -part.a * at, 0.8 * sin(pi * at)
     end,
-    -- A leaf trembles on its vine, lets go, and glides from side to side as it
-    -- comes down: quick through the middle of each swing, nearly still at the
-    -- ends, where the outer edge tips up.  It lands on an end, rocks and fades.
-    fall = function(t, part)
-        if not t then return 0, 0, 0, 0 end
-        local at = t / part.b + part.index * 0.5
-        local round = floor(at)
-        at = (at - round) * part.b
-        local side = part.x > Skin.RAIL / 2 and -1 or 1   -- towards the middle
-        local time = 6.4 + 1.2 * scatter(round, part.index)
-        local swing = 17 + 6 * scatter(part.index, round)
-        local fallen = math.max(0, math.min(time, at - 1.6))
-        local eased = fallen - (1 - math.exp(-2.5 * fallen)) / 2.5
-        local whole = time - (1 - math.exp(-2.5 * time)) / 2.5
-        local phase = 2.5 * pi * eased / whole
-        local across = side * (swing * sin(phase) + 46 * eased / whole)
-        local down = part.a * (eased / whole + 1.1 * sin(2 * phase) / (5 * pi))
-        local angle = -34 * side * sin(phase)
-        local after = at - 1.6 - time
-        if after > 0 then
-            angle = side * (-6 - 28 * math.exp(-2.2 * after) * cos(after * 5.5))
-        elseif at < 1.6 then
-            angle = 5 * smooth(at) * smooth((1.6 - at) * 3) * sin(at * 13)
-        end
-        return angle, across, down, smooth(at / 0.9) * smooth(4.2 - after), 0.82 - 0.18 * cos(2 * phase)
-    end,
     -- A light wandering about.  Its layers turn at different speeds, and what
     -- trails it is on the same path a little later.
     wisp = function(t, part)
@@ -152,18 +128,22 @@ local TURN = {
 }
 
 -- These aren't part of the still picture, so they go when effects are off.
-local LOOSE = { drift = true, rise = true, fall = true, wisp = true }
+local LOOSE = { drift = true, rise = true, wisp = true }
 
 -- Turning the corners of what's read from the sheet turns the picture, and
--- works whatever else is drawn from the same sheet.
-local function turn(part, t)
-    local angle, right, down, strength, shows = TURN[part.kind](t, part)
-    local c, s = cos(angle * pi / 180) * part.scale, sin(angle * pi / 180) * part.scale
-    local l, u, r, d = part.left, part.top, part.right, part.bottom
-    local x, y, w, h = part.u, part.v, part.w, part.h * (shows or 1)
-    y = y * (shows or 1)
-    part.texture:SetTexCoord((x + l * c + u * s) / w, (y - l * s + u * c) / h, (x + l * c + d * s) / w, (y - l * s + d * c) / h,
+-- works whatever else is drawn from the same sheet.  `x`, `y` is the point it
+-- turns on and the box is around that, and `shows` is how much of its height
+-- does as it tips towards you.
+function Life.Read(texture, x, y, scale, w, h, l, u, r, d, angle, shows)
+    local c, s = cos(angle * pi / 180) * scale, sin(angle * pi / 180) * scale
+    y, h = y * (shows or 1), h * (shows or 1)
+    texture:SetTexCoord((x + l * c + u * s) / w, (y - l * s + u * c) / h, (x + l * c + d * s) / w, (y - l * s + d * c) / h,
         (x + r * c + u * s) / w, (y - r * s + u * c) / h, (x + r * c + d * s) / w, (y - r * s + d * c) / h)
+end
+
+local function turn(part, t)
+    local angle, right, down, strength = TURN[part.kind](t, part)
+    Life.Read(part.texture, part.u, part.v, part.scale, part.w, part.h, part.left, part.top, part.right, part.bottom, angle)
     if right then
         part.texture:SetPoint("TOPLEFT", part.frame, "TOPLEFT", part.atX + right, -(part.atY + down))
         part.texture:SetAlpha(strength)
@@ -172,6 +152,7 @@ end
 
 local function step(life, t)
     for _, part in ipairs(life.parts) do turn(part, t) end
+    if life.heap then Life.Heap.Step(life.heap, t) end
     for index, glow in ipairs(life.glows) do
         glow.texture:SetAlpha(math.max(0, math.min(1, glow.level(t, index) * glow.amount)))
     end
@@ -271,6 +252,8 @@ function Life.Build(frames, art, width, tall)
         Skin.Place(part.texture, frame, part.atX, part.atY, part.right - part.left, part.bottom - part.top, 0, 1, 0, 1)
         life.parts[index] = part
     end
+
+    if art.heap then life.heap = Life.Heap.Build(art.heap, art.sheet, frames.Rail, PIECE.Rail.y, add) end
 
     local m = art.motes
     if m then

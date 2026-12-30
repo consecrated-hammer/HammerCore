@@ -429,7 +429,7 @@ do
         local c = part.texture.coords
         return math.deg(math.atan2(-(c[6] - c[2]) * part.h, (c[5] - c[1]) * part.w))
     end
-    local LOOSE = { drift = true, rise = true, fall = true, wisp = true }
+    local LOOSE = { drift = true, rise = true, wisp = true }
     local function near(a, b) return math.abs((a - b + 180) % 360 - 180) < 0.01 end
     local kinds = {}
     for _, key in ipairs({ "cog", "zephyr", "ivy", "moonwell", "voodoo", "totem" }) do
@@ -448,15 +448,13 @@ do
                     assert(math.abs(now) <= 118.01, "the needle stays on its dial")
                 elseif part.kind == "swing" then
                     assert(math.abs(now) <= part.a * 1.3, "nothing swings too far")
-                elseif part.kind == "fall" then
-                    assert(math.abs(now) <= 40, "a leaf never turns over")
                 end
             end
         end
         for index, part in ipairs(life.parts) do
             kinds[part.kind] = true
             local wide = part.kind == "needle" and 100 or part.kind == "swing" and part.a * 0.7
-                or part.kind == "rise" and 8 or part.kind == "fall" and 50
+                or part.kind == "rise" and 8
                 or part.kind == "wisp" and part.a == 0 and -1 or 180
             assert(range[index][2] - range[index][1] > wide, key .. " " .. part.kind .. " is easy to see")
         end
@@ -468,7 +466,77 @@ do
             end
         end
     end
-    assert(kinds.gear and kinds.needle and kinds.swing and kinds.drift and kinds.rise and kinds.fall and kinds.wisp, "every kind was tried")
+    assert(kinds.gear and kinds.needle and kinds.swing and kinds.drift and kinds.rise and kinds.wisp, "every kind was tried")
+
+    -- Ivy's leaves pile up, then something clears them.
+    HC = addon({ hammerCore = { skin = "ivy" } }, OFFER)
+    open(HC)
+    local life, H = HC.Skin.Life.all[1], HC.Skin.Life.Heap
+    local heap = life.heap
+    local tick = life.driver.scripts.OnUpdate
+    local function spot(leaf)
+        local p = leaf.texture.points[#leaf.texture.points]
+        return p[4] + leaf.texture:GetWidth() / 2, -p[5] - heap.y + 17
+    end
+    -- Where the end of its stem is, given how it's turned and tipped.
+    local function stem(leaf)
+        local c = leaf.texture.coords
+        local a = math.atan2(-(c[6] - c[2]), (c[5] - c[1]) * heap.w / heap.h)
+        local x, y = spot(leaf)
+        return x + leaf.stemX * math.cos(a) - leaf.stemY * math.sin(a), y + leaf.stemX * math.sin(a) + leaf.stemY * math.cos(a)
+    end
+    local seen, count, last = {}, 0, nil
+    for round = 0, 5 do
+        life.time = round * H.ROUND + 0.1
+        tick(life.driver, 0.04)
+        local first = heap.leaves[1]
+        for _ = 1, 90 do
+            tick(life.driver, 0.04)
+            local x, y = stem(first)
+            assert(math.abs(x - first.vineX) < 0.05 and math.abs(y - first.vineY) < 0.05, "a leaf hangs by its stem")
+        end
+        life.time = round * H.ROUND + H.FULL - 0.5
+        tick(life.driver, 0.04)
+        local rest = {}
+        for index, leaf in ipairs(heap.leaves) do
+            local x, y = spot(leaf)
+            rest[index] = { x, y }
+            equal(leaf.texture.alpha, 1, "every leaf is in the pile")
+            assert(x >= 45 and x <= 175 and y > 480 and y < 580, "and in the hollow")
+        end
+        for index, leaf in ipairs(heap.leaves) do
+            tick(life.driver, 0.04)
+            if life.time % H.ROUND > H.FULL then break end
+            local x, y = spot(leaf)
+            assert(math.abs(x - rest[index][1]) < 0.2 and math.abs(y - rest[index][2]) < 0.2, "a landed leaf stays put")
+        end
+        local name = heap.clearing
+        assert(name ~= last, "never the same thing twice running")
+        if round < 5 then
+            assert(not seen[name], "each has its turn")
+            seen[name], count = true, count + 1
+        end
+        last = name
+        local peak = 0
+        life.time = round * H.ROUND + H.FULL
+        while life.time < (round + 1) * H.ROUND - 0.1 do
+            tick(life.driver, 0.04)
+            for _, leaf in ipairs(heap.leaves) do
+                if leaf.texture.alpha > 0.02 then
+                    local x, y = spot(leaf)
+                    assert(x > 5 and x < 209 and y > 370 and y < 600, name .. " keeps its leaves inside the menu")
+                end
+            end
+            peak = math.max(peak, heap.fox.alpha, heap.caps[1].alpha)
+        end
+        equal(peak, (name == "fox" or name == "toadstools") and 1 or 0, name .. " brings on only its own")
+        for _, leaf in ipairs(heap.leaves) do assert(leaf.texture.alpha < 0.01, name .. " clears them all") end
+        assert(heap.fox.alpha == 0 and heap.caps[1].alpha == 0, "and leaves nothing behind")
+    end
+    equal(count, 5, "all five were seen")
+    HC.Skin.Life.SetOn(false)
+    equal(heap.leaves[1].texture:IsShown(), false, "off puts the pile away")
+    equal(heap.fox:IsShown(), false, "and the fox")
     wow.methods.SetTexCoord = real
     equal(#addon({}, OFFER).Skin.Life.all, 0, "nothing runs before the window is opened")
 end
