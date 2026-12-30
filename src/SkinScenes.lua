@@ -599,3 +599,471 @@ Scene.Themes.winterveil = {
         end,
     },
 }
+
+---------------------------------------------------------------- Totem
+
+local BOWL = { 118, 553 }
+local SMOKE = { 0.74, 0.79, 0.84 }
+
+local function smoke(scene, id, level, x, y, alpha, angle, size, tall)
+    Tint(Put(scene, id, "puff", level, x, y, alpha, angle, size, tall), SMOKE[1], SMOKE[2], SMOKE[3])
+end
+
+-- One of the smoke animals, from its two pictures.
+local function beast(scene, name, x, y, alpha, angle, size, beat)
+    local one, two = name .. 1, name .. 2
+    if name == "serpent" then
+        -- Its coils draw up and stretch out as it goes.
+        Tint(Put(scene, "beast1", name, 4, x, y - 18, alpha, angle, size, math.abs(size) * (1 + 0.32 * sin(beat * 2 * pi))),
+            SMOKE[1], SMOKE[2], SMOKE[3])
+        return
+    end
+    local f = 0.5 - 0.5 * cos(beat * 2 * pi)
+    Tint(Put(scene, "beast1", one, 4, x, y, alpha * (1 - smooth((f - 0.45) / 0.3)), angle, size, math.abs(size)), SMOKE[1], SMOKE[2], SMOKE[3])
+    Tint(Put(scene, "beast2", two, 4, x, y, alpha * smooth((f - 0.25) / 0.3), angle, size, math.abs(size)), SMOKE[1], SMOKE[2], SMOKE[3])
+end
+
+-- stand: where it forms.  run: how fast it goes.  beat: strides a second.
+local BEASTS = {
+    wolf = { stand = 500, low = 566, run = 118, back = 90, beat = 1.9, bob = 5 },
+    bear = { stand = 502, low = 570, run = 92, beat = 1.5, bob = 4 },
+    kodo = { stand = 504, low = 574, run = 76, beat = 1.15, bob = 1.5 },
+    eagle = { stand = 488, low = 470, run = 96, beat = 1.3, bob = 6, flies = true },
+    serpent = { stand = 503, low = 552, run = 72, beat = 0.7, bob = 0 },
+}
+local FORMED = 1.6
+
+-- Where it is `e` seconds in: off to the right, then back across the other way.
+local function trail(b, e)
+    local f = max(0, e - FORMED)
+    local out = 107 + b.run * f * smooth(f / 1.1)
+    if out < 290 then
+        return out, b.stand - (b.flies and 16 * smooth(f / 1.2) or 0), 1, f
+    end
+    local since = f - 183 / b.run - 0.5
+    if since < 0 then return end
+    local x = 285 - (b.back or b.run * 1.05) * since
+    if x < -75 then return end
+    return x, b.low + (b.flies and 26 * sin((x - 20) / 60) or 0), -1.08, f
+end
+
+local function bolt(name)
+    local b = BEASTS[name]
+    return function(scene, e)
+        local x, y, way, f = trail(b, e)
+        if x then
+            local bounce = b.bob * math.abs(sin(f * b.beat * pi)) * min(1, f)
+            beast(scene, name, x, y - bounce, 0.5 + 0.42 * smooth(e / FORMED), 0, way * (0.96 + 0.04 * smooth(e)), f * b.beat)
+        end
+        for index = 1, 9 do
+            -- Smoke left hanging where it's been.
+            local age = (e * 5 + index) % 9 / 5
+            local px, py, side = trail(b, e - age)
+            if px and e - age > FORMED + 0.2 then
+                smoke(scene, "wake" .. index, 3, px - 34 * side - 6 * side * age, py - (name == "eagle" and 6 or 13) - 9 * age,
+                    0.5 * smooth(age * 5) * (1 - smooth(age / 1.75)), index * 77 + 30 * age, 0.55 + 0.45 * age)
+            end
+        end
+    end
+end
+
+Scene.Themes.totem = {
+    draw = function(scene, t, fill, e, left)
+        local fan = exp(-1.3 * scene.since)
+        local parted = 1 - smooth((e - 0.5) / 1.4)
+        -- Up out of the bowl.
+        for index = 1, 9 do
+            local p = (t * (0.085 + 0.002 * index) + index / 9) % 1
+            local x = BOWL[1] + 1 - 9 * p + (5 + 24 * p) * sin(index * 2.4 + t * 0.35) * p + 26 * fan * p * sin(index * 5)
+            smoke(scene, "up" .. index, 1, x, BOWL[2] - 3 - 64 * p, smooth(p * 6) * (1 - smooth((p - 0.6) / 0.4)) * (0.12 + 0.4 * fill + 0.35 * fan)
+                * min(1, fill * 30) * left * parted, index * 83 + 50 * p, 0.26 + 0.75 * p)
+        end
+        -- Where it gathers.
+        for index = 1, 10 do
+            local a = index * 2.4 + t * (index % 2 == 0 and 0.13 or -0.1)
+            local reach = (0.55 + 0.45 * scatter(index, 41)) * (1 + 0.5 * fan + 1.3 * (1 - parted))
+            smoke(scene, "cloud" .. index, 2, 107 + 50 * reach * cos(a), 482 + 17 * reach * sin(a * 1.3),
+                smooth(fill * 1.5 - 0.06 * index) * parted * left * (0.3 + 0.1 * sin(t * 0.8 + index)), index * 61 + 8 * t, 1 + 0.5 * scatter(index, 42))
+        end
+        -- And what it's turning into.
+        if e == 0 and fill > 0.25 then
+            local b = BEASTS[scene.ending]
+            local shape = smooth((fill - 0.25) / 0.75)
+            beast(scene, scene.ending, 107 + 1.5 * sin(t * 0.6), b.stand + 1.2 * sin(t * 0.9), shape * (0.42 + 0.08 * sin(t * 1.4)), 0, 0.9 + 0.06 * shape, 0)
+        end
+        Glow(scene, "bowl", 3, BOWL[1] - 1, BOWL[2] + 3, 40, 18, (0.15 + 0.35 * fill) * left * min(1, fill * 10) * (0.85 + 0.15 * sin(t * 3.1))
+            + 0.5 * fan + 0.12 * scene.stir, 1, 0.5, 0.2)
+    end,
+    endings = {
+        wolf = bolt("wolf"), bear = bolt("bear"), kodo = bolt("kodo"), eagle = bolt("eagle"), serpent = bolt("serpent"),
+    },
+}
+
+---------------------------------------------------------------- Tusk
+
+local FIRE = { 105, 581 }
+local LOGS = { { 99, 577, -14 }, { 113, 578, 13 }, { 105, 573, 5 }, { 106, 580, -3 } }
+
+-- Sparks thrown up from the fire.
+local function sparks(scene, id, s, count, reach, wide)
+    if s < 0 or s > 2 then return end
+    for index = 1, count do
+        local luck, other = scatter(index, 51), scatter(index, 52)
+        local life = s / (0.9 + 1.1 * other)
+        if life < 1 then
+            local x = FIRE[1] + (luck - 0.5) * (14 + wide * s) + 4 * sin(s * 6 + index)
+            local y = FIRE[2] - 8 - (40 + 70 * other) * reach * (1 - exp(-1.6 * s))
+            local size = 4 + 3 * luck
+            Glow(scene, id .. index, 6, x, y, size, size, smooth(s * 10) * (1 - life * life), 1, 0.55 + 0.25 * (1 - life), 0.2)
+        end
+    end
+end
+
+local function flames(scene, t, size, lean, alpha)
+    for layer = 1, 3 do
+        local side = layer - 2
+        local k = t * (5 + 0.6 * layer) + layer * 1.7
+        local big = size * (side == 0 and 1 or 0.68) * (1 + 0.06 * sin(t * 7 + layer * 2))
+        local mix = smooth(k % 1)
+        for step = 0, 1 do
+            local name = "flame" .. ((floor(k) + step + layer) % 4 + 1)
+            Put(scene, "flame" .. layer .. name, name, side == 0 and 2 or 3, FIRE[1] + side * 9 * min(1, 0.5 + size), FIRE[2] + 1 + math.abs(side),
+                alpha * (step == 0 and 1 - smooth((mix - 0.5) * 2) or smooth(mix * 2)), lean * (3 + side) + 2 * sin(t * 3 + layer),
+                big * 1.15, big)
+        end
+    end
+end
+
+-- Someone sitting by the fire, out of the dark and back into it.
+local function sitter(scene, one, two, x, alpha, swap, tilt, breath)
+    Put(scene, "sitter1", one, 4, x, 594, alpha * (1 - smooth((swap - 0.55) / 0.35)), tilt, 1, breath)
+    Put(scene, "sitter2", two, 4, x, 594, alpha * smooth(swap / 0.55), tilt, 1, breath)
+end
+
+local function dust(scene, id, x, s)
+    if s < 0 or s > 1 then return end
+    Tint(Put(scene, id, "puff", 5, x, 590 - 9 * s, 0.4 * smooth(s * 8) * (1 - s), 90 * s, 0.35 + 0.7 * s), 0.62, 0.5, 0.38)
+end
+
+Scene.Themes.tusk = {
+    draw = function(scene, t, fill, e, left)
+        local logs = scene.logs or {}
+        scene.logs = logs
+        if scene.logRound ~= scene.round then
+            scene.logRound = scene.round
+            for index = 1, #LOGS do logs[index] = nil end
+        end
+        for index, slot in ipairs(LOGS) do
+            if not logs[index] and fill > 0.04 + (index - 1) * 0.23 then logs[index] = t end
+            if logs[index] then
+                local s = t - logs[index]
+                local fall = min(1, s / 0.45)
+                local x, y = slot[1], slot[2] - 60 * (1 - fall * fall)
+                local burnt = smooth((s - 1) / 6)
+                local shown = smooth(s * 6) * left
+                Put(scene, "log" .. index, "log", 1, x, y, shown * (1 - smooth((burnt - 0.6) / 0.4)), slot[3], 0.94)
+                Put(scene, "char" .. index, "char", 1, x, y, shown * smooth(burnt / 0.6), slot[3], 0.94)
+                sparks(scene, "land" .. index, s - 0.42, 4, 0.45, 26)
+            end
+        end
+        -- A click throws one more on, which goes up in no time.
+        local s = scene.since
+        if s < 1.6 then
+            local f = min(1, s / 0.5)
+            Put(scene, "thrown", "log", 3, 178 - 70 * f, FIRE[2] - 7 - 62 * sin(pi * (0.25 + 0.75 * f)), smooth(s * 12) * (1 - smooth((s - 0.7) / 0.7)), -200 * (1 - f), 0.8)
+            sparks(scene, "hit", s - 0.48, 14, 0.9, 46)
+        end
+        local flare = s > 0.45 and 0.22 * exp(-1.8 * (s - 0.45)) or 0
+        local size = (0.1 + 0.95 * fill ^ 0.85) * min(1, fill * 12) * left + flare + 0.05 * scene.stir + (scene.swell or 0)
+        size = max(0, size * (1 - (scene.dim or 0)))
+        flames(scene, t, size, scene.gust or 0, min(1, size * 7))
+        local flicker = 0.9 + 0.06 * sin(t * 9) + 0.04 * sin(t * 14.3)
+        Glow(scene, "fire", 0, FIRE[1], FIRE[2] - 16 * size, 80 + 90 * size, 40 + 100 * size, min(0.6, 0.55 * size) * flicker, 1, 0.45, 0.15)
+        scene.swell, scene.dim, scene.gust = nil, nil, nil
+    end,
+    endings = {
+        -- A wolf comes in to the light, and sings.
+        wolf = function(scene, e)
+            local shown = smooth((e - 0.6) / 1.1) * (1 - smooth((e - 7.6) / 1))
+            local howl = max(window(e, 2.3, 4.6, 0.35), window(e, 5, 7.2, 0.35))
+            sitter(scene, "sit", "howl", 50, shown, howl, howl * sin(e * 9) * 0.6, 1 + 0.015 * sin(e * 2.4) + 0.012 * howl)
+        end,
+        -- Spirits of the fire dance round it.
+        spirits = function(scene, e)
+            local shown = smooth((e - 0.6) / 1) * (1 - smooth((e - 7.4) / 1.2))
+            scene.swell = 0.12 * shown
+            for index = 1, 3 do
+                local a = index * 2 * pi / 3 + e * 1.25
+                local near = cos(a)
+                local x = FIRE[1] + 60 * sin(a) * smooth((e - 0.4) / 1.6)
+                local y = 534 + 10 * near - 5 * math.abs(sin(e * 3.4 + index)) + 26 * (1 - shown)
+                local beat = e * 1.1 + index
+                local pose, mix = floor(beat) % 4, smooth((beat % 1 - 0.7) / 0.3)
+                local order = { "dance1", "dance2", "dance3", "dance2" }
+                local big = (1.08 + 0.2 * near) * (0.4 + 0.6 * shown)
+                for step = 0, 1 do
+                    local name = order[(pose + step) % 4 + 1]
+                    Put(scene, "dancer" .. index .. name, name, near > 0 and 5 or 0, x, y,
+                        shown * (0.8 + 0.2 * near) * (step == 0 and 1 - mix or mix), 7 * sin(e * 2.5 + index), big)
+                end
+                Glow(scene, "warm" .. index, near > 0 and 4 or -1, x, y, 60, 90, 0.3 * shown, 1, 0.5, 0.15)
+            end
+        end,
+        -- A boar goes straight past, then thinks better of it.
+        boar = function(scene, e)
+            local function at(s)
+                if s < 0 then return end
+                if s < 2.2 then return -55 + 150 * s, 1 end
+                if s > 3.6 then return 275 - 165 * (s - 3.6), -1 end
+            end
+            local x, way = at(e - 0.9)
+            if x and x > -60 and x < 280 then
+                local beat = 0.5 - 0.5 * cos(e * 2 * pi * 2.5)
+                local y = 594 - 4 * math.abs(sin(e * pi * 2.5))
+                Put(scene, "boar1", "boar1", 5, x, y, 1 - smooth((beat - 0.45) / 0.3), -2 * way, way, 1)
+                Put(scene, "boar2", "boar2", 5, x, y, smooth((beat - 0.25) / 0.3), -2 * way, way, 1)
+                scene.gust = way * 3.2 * exp(-((x - 130 * way - (way < 0 and 210 or 0)) / 45) ^ 2)
+            end
+            for index = 1, 12 do
+                local age = (e * 9 + index) % 12 / 12
+                local px, side = at(e - 0.9 - age)
+                if px then dust(scene, "dust" .. index, px - 36 * side, age) end
+            end
+            sparks(scene, "brush", e - 2, 14, 0.8, 60)
+            sparks(scene, "again", e - 5.5, 14, 0.8, 60)
+        end,
+        -- A peon keeps watch.  Mostly.
+        peon = function(scene, e)
+            local shown = smooth((e - 0.5) / 1) * (1 - smooth((e - 8) / 0.9))
+            local nod = max(window(e, 2.3, 3.5, 0.5, 0.12), smooth((e - 4.3) / 0.6))
+            local start = window(e, 3.45, 3.9, 0.1, 0.3)
+            local deep = smooth((e - 4.6) / 1)
+            scene.dim = 0.5 * deep
+            sitter(scene, "awake", "asleep", 48, shown, nod, 1.6 * nod * sin(e * 1.7) - 2 * start, 1 + (0.012 + 0.018 * deep) * sin(e * 2.3) + 0.03 * start)
+        end,
+        -- The fire goes up like a celebration.
+        sparks = function(scene, e)
+            scene.swell = 0.3 * window(e, 0.5, 2, 0.4, 0.9)
+            sparks(scene, "fount", e - 0.7, 26, 1.5, 90)
+            for shell = 1, 4 do
+                local s = e - 0.8 - 1.2 * shell
+                local x, y = 107 + ({ -42, 38, -8, 52 })[shell], 440 + ({ 4, 18, -10, 40 })[shell]
+                if s > -0.8 and s < 0 then
+                    local f = 1 + s / 0.8
+                    Glow(scene, "shell" .. shell, 6, FIRE[1] + (x - FIRE[1]) * f, FIRE[2] - 20 + (y - FIRE[2] + 20) * (1 - (1 - f) ^ 2), 7, 12, 0.9, 1, 0.75, 0.35)
+                elseif s >= 0 and s < 2 then
+                    Glow(scene, "flash" .. shell, 5, x, y, 90, 90, 0.5 * exp(-4 * s), 1, 0.6, 0.25)
+                    for index = 1, 16 do
+                        local a, luck = index * pi / 8 + shell, scatter(index, 60 + shell)
+                        local reach = (18 + 22 * luck) * (1 - exp(-2.6 * s))
+                        local size = 6.5 + 3 * luck
+                        Glow(scene, "burst" .. shell .. "." .. index, 6, x + reach * cos(a), y + reach * sin(a) + 9 * s * s, size, size,
+                            (1 - smooth(s / 2)) * (0.75 + 0.25 * sin(e * 22 + index)), 1, 0.5 + 0.3 * luck, 0.2)
+                    end
+                end
+            end
+        end,
+    },
+}
+
+---------------------------------------------------------------- Voodoo
+
+local POT = { 50, 571.5 }
+local RIM = 573
+local BREWS = { { 0.25, 0.85, 0.75 }, { 0.4, 0.9, 0.3 }, { 0.62, 0.38, 0.95 }, { 0.95, 0.32, 0.38 } }
+local GHOUL, GOLD = { 0.36, 0.78, 0.42 }, { 1, 0.76, 0.25 }
+local HERBS = { "bone", "shroom", "lizard", "herbs" }
+
+local function brew(fill)
+    local k = max(0, min(0.999, fill)) * (#BREWS - 1)
+    local one, two, f = BREWS[floor(k) + 1], BREWS[floor(k) + 2], smooth((k % 1 - 0.3) / 0.4)
+    return one[1] + (two[1] - one[1]) * f, one[2] + (two[2] - one[2]) * f, one[3] + (two[3] - one[3]) * f
+end
+
+local function splash(scene, id, s, count, r, g, b)
+    if s < 0 or s > 0.9 then return end
+    for index = 1, count do
+        local luck, other = scatter(index, 71), scatter(index, 72)
+        local x = POT[1] + (luck - 0.5) * (12 + 46 * s)
+        local y = POT[2] - (32 + 34 * other) * s + 75 * s * s
+        Tint(Put(scene, id .. index, "bubble", 5, x, y, 1 - smooth((s - 0.5) / 0.4), 0, 0.16 + 0.16 * other), r, g, b)
+    end
+end
+
+-- Something for the pot, dropped in `s` seconds ago.
+local function drop(scene, id, s, which, r, g, b)
+    if s < 0 or s > 1.5 then return end
+    local f = s / 0.6
+    if f < 1.1 then
+        local name = HERBS[which % #HERBS + 1]
+        Put(scene, id .. name, name, 4, POT[1] + 44 * (1 - f), POT[2] - 92 * (1 - f * f) + 4, smooth(s * 9), 260 * (1 - f), 1.1, 1.1, RIM)
+    end
+    splash(scene, id .. "drop", s - 0.55, 7, r, g, b)
+end
+
+Scene.Themes.voodoo = {
+    draw = function(scene, t, fill, e, left)
+        local r, g, b = brew(fill * left)
+        local new, much = scene.brew, scene.brewed
+        if new then r, g, b = r + (new[1] - r) * much, g + (new[2] - g) * much, b + (new[3] - b) * much end
+        scene.r, scene.g, scene.b = r, g, b
+        local lit = smooth(fill * 1.2) * left
+        local stirred = exp(-1.7 * max(0, scene.since - 0.55)) * (scene.since > 0.55 and 1 or 0)
+        local heat = min(1, lit + 0.5 * stirred + 0.15 * scene.stir)
+        Glow(scene, "brew", 1, POT[1], POT[2], 27, 9, (0.35 + 0.6 * heat) * min(1, fill * 12), r, g, b)
+        Glow(scene, "light", -1, POT[1], POT[2] - 14, 66 + 54 * lit, 50 + 46 * lit, 0.42 * heat * (0.92 + 0.08 * sin(t * 2.3)), r, g, b)
+        for index = 1, 8 do
+            if index <= 2 + 6 * heat then
+                local p = (t * (0.5 + 0.35 * heat + 0.06 * index) + index * 0.37) % 1
+                local size = (0.18 + 0.22 * scatter(index, 73)) * (0.5 + 0.5 * p) * (0.8 + 0.4 * heat)
+                Tint(Put(scene, "bubble" .. index, "bubble", 3, POT[1] + (scatter(index, 74) - 0.5) * 16, POT[2] + 2 - (5 + 9 * heat) * p,
+                    min(1, fill * 12) * smooth(p * 6) * (1 - smooth((p - 0.85) / 0.12)), 0, size, size, RIM), r, g, b)
+            end
+        end
+        for index = 1, 6 do
+            local p = (t * 0.13 + index / 6) % 1
+            Tint(Put(scene, "steam" .. index, "puff", 0, POT[1] + 4 * p + 9 * p * sin(t * 0.5 + index * 2), POT[2] - 6 - 66 * p,
+                0.42 * heat * smooth(p * 5) * (1 - smooth((p - 0.35) / 0.65)), index * 70 + 60 * p, 0.3 + 0.8 * p), r, g, b)
+        end
+        drop(scene, "click", scene.since, floor(scene.clicked * 7), r, g, b)
+        if e == 0 and fill > 0.06 then
+            local round = floor(t / 8)
+            drop(scene, "own", t % 8 - 1, round, r, g, b)
+        end
+        scene.brew = nil
+    end,
+    endings = {
+        -- The spirit in the mask comes out and says its piece.
+        mask = function(scene, e)
+            local up = smooth((e - 0.9) / 1.1) * (1 - smooth((e - 7) / 1.1))
+            local there = smooth((e - 0.6) / 0.3) * (1 - smooth((e - 8.1) / 0.4))
+            local size = 0.62 + 0.5 * up
+            local x, y = 104 + 6 * up + 3 * sin(e * 1.3) * up, 584 - 82 * up + 3 * sin(e * 2.1) * up
+            local angle = 9 * (1 - up) + 5 * sin(e * 1.7) * up
+            local talk = window(e, 2.1, 6.9, 0.3) * max(0, min(1, 0.4 + 1.2 * sin(e * 2.4)))
+            local open = (1 + 7 * talk * math.abs(sin(e * 11))) * size
+            local c, s = cos(angle * pi / 180), sin(angle * pi / 180)
+            Glow(scene, "aura", 1, x, y - 24 * size, 110 * size, 130 * size, 0.3 * there * up, 0.15, 0.8, 0.7)
+            for index = 1, 7 do
+                local p = (e * 0.45 + index / 7) % 1
+                Tint(Put(scene, "rise" .. index, "puff", 2, 105 + (x - 105) * p + 5 * sin(index * 2.2 + e), 562 + (y + 6 - 562) * p,
+                    0.5 * there * up * smooth(p * 5) * (1 - smooth((p - 0.7) / 0.3)), 70 * index + 50 * p, 0.35 + 0.6 * p), 0.3, 0.9, 0.8)
+            end
+            Tint(Put(scene, "mouth", "halo", 2, x, y, 0.8 * there * up, 0, 3.4 * size, 3 * size), 0, 0, 0)
+            Tint(Put(scene, "chin", "chin", 3, x - open * s, y + open * c, there * (0.35 + 0.45 * up), angle, size), 0.6, 1, 0.92)
+            Tint(Put(scene, "mask", "mask", 4, x, y, there * (0.35 + 0.5 * up), angle, size), 0.6, 1, 0.92)
+            for side = -1, 1, 2 do
+                local ex, ey = 11.5 * side * size, -38.5 * size
+                Glow(scene, "eye" .. side, 5, x + ex * c - ey * s, y + ex * s + ey * c, 30 * size, 17 * size,
+                    there * (0.35 + 0.65 * up) * (0.8 + 0.2 * sin(e * 8)), 0.25, 1, 0.85)
+            end
+            for index = 1, 5 do
+                local p = (e * 0.7 + index / 5) % 1
+                Tint(Put(scene, "word" .. index, "puff", 5, x + 10 * size + 46 * p, y + 4 - 14 * p + 6 * sin(index * 3 + e),
+                    0.5 * window(e, 2.3, 7.2, 0.5) * smooth(p * 5) * (1 - p), 90 * p + 60 * index, 0.25 + 0.6 * p), 0.3, 0.9, 0.8)
+            end
+        end,
+        -- That one wasn't an ingredient.
+        frog = function(scene, e)
+            local hops = { { 0.9, 0.75, 50, 574, 90, 591, 62 }, { 2.9, 0.55, 90, 591, 130, 592, 34 },
+                { 4.3, 0.55, 130, 592, 168, 591, 36 }, { 5.7, 0.7, 168, 591, 245, 588, 40 } }
+            splash(scene, "out", e - 0.9, 9, scene.r or 1, scene.g or 1, scene.b or 1)
+            local x, y, air, since
+            for _, hop in ipairs(hops) do
+                local s = e - hop[1]
+                if s >= 0 then
+                    local f = min(1, s / hop[2])
+                    x, y = hop[3] + (hop[5] - hop[3]) * f, hop[4] + (hop[6] - hop[4]) * f - hop[7] * 4 * f * (1 - f)
+                    air, since = f < 1 and f, s - hop[2]
+                end
+            end
+            if not x or x > 240 then return end
+            local low = e < 1.2 and RIM or nil
+            if air then
+                Put(scene, "leap", "leap", 5, x, y, 1, -34 + 68 * air, 1, 1, low)
+            else
+                local squash = 1 - 0.22 * exp(-7 * since) * cos(since * 16) + 0.02 * sin(e * 7)
+                Put(scene, "frog", "frog", 5, x, y, 1, 0, 2 - squash, squash)
+            end
+        end,
+        -- The steam pulls a face.
+        skull = function(scene, e)
+            local up = smooth((e - 0.6) / 1.9)
+            local alpha = smooth((e - 0.6) / 0.8) * (1 - smooth((e - 6.9) / 1.5))
+            local size = 0.12 + 1.03 * up + 0.12 * smooth((e - 6.9) / 1.5)
+            local x, y = POT[1] + 54 * up + 3 * sin(e * 1.1), 560 - 58 * up + 2 * sin(e * 1.7)
+            local laugh = window(e, 2.8, 6.6, 0.4) * max(0, min(1, 0.5 + 1.4 * sin(e * 1.9)))
+            local open = (1 + 8 * laugh * math.abs(sin(e * 9.5))) * size
+            local angle = 5 * sin(e * 1.2)
+            local c, s = cos(angle * pi / 180), sin(angle * pi / 180)
+            local r, g, b = 0.45, 0.95, 0.5
+            scene.brew, scene.brewed = GHOUL, window(e, 0.2, 8.6, 0.6, 1)
+            local down = open - 7 * size
+            Tint(Put(scene, "jaw", "jaw", 3, x - down * s, y + down * c, 0.8 * alpha, angle, size), r, g, b)
+            Tint(Put(scene, "skull", "skull", 4, x, y - 2 * laugh, 0.9 * alpha, angle, size), r, g, b)
+            Glow(scene, "ghoulish", 1, x, y - 24, 150 * size, 140 * size, 0.28 * alpha, 0.25, 0.8, 0.35)
+            for index = 1, 7 do
+                local p = (e * 0.5 + index / 7) % 1
+                Tint(Put(scene, "neck" .. index, "puff", 2, POT[1] + (x - POT[1]) * p + 5 * sin(index * 2 + e), 562 + (y + 10 - 562) * p,
+                    0.5 * alpha * smooth(p * 5) * (1 - smooth((p - 0.7) / 0.3)), 70 * index + 50 * p, 0.35 + 0.8 * p), r, g, b)
+            end
+        end,
+        -- Too much of everything.
+        boil = function(scene, e)
+            local up = smooth((e - 0.5) / 1.6) * (1 - smooth((e - 6.6) / 1.6))
+            local r, g, b = 0.42, 0.68, 0.36
+            scene.brew, scene.brewed = GHOUL, window(e, 0.2, 8.6, 0.6, 1)
+            local wobble = 0.05 * sin(e * 9)
+            Tint(Put(scene, "head", "froth", 4, POT[1], RIM + 1, min(1, up * 3), 0, 0.72 + 0.4 * up, (0.3 + 1.7 * up) * (1 + wobble)), r, g, b)
+            Tint(Put(scene, "head2", "froth", 5, POT[1] + 3, RIM + 2, min(1, up * 2), 0, -(0.6 + 0.4 * up), (0.2 + 0.9 * up) * (1 - wobble)), r, g, b)
+            for index = 1, 5 do
+                local run = smooth((e - 1.1 - 0.23 * index) / 1.3)
+                local fade = 1 - smooth((e - 6.8) / 1.2)
+                Tint(Put(scene, "drip" .. index, "drip", 5, POT[1] - 15 + 5 * index, RIM - 1 + math.abs(index - 3), run * fade, 0,
+                    0.9 + 0.3 * scatter(index, 81), (0.4 + 2 * scatter(index, 82)) * run), r, g, b)
+            end
+            for index = 1, 7 do
+                local spread = smooth((e - 1.9 - 0.18 * index) / 1.1) * (1 - smooth((e - 6.9 - 0.08 * index) / 1.1))
+                local side = index % 2 == 0 and 1 or -1
+                Tint(Put(scene, "pool" .. index, "froth", 6, POT[1] + side * 4.2 * (index - 1) * spread + 3, 595 + 2 * scatter(index, 86), min(1, spread * 2), 0,
+                    side * (0.4 + 0.35 * scatter(index, 83)) * (0.4 + 0.6 * spread), (0.35 + 0.4 * scatter(index, 87)) * spread * (1 + 0.08 * sin(e * 6 + index * 2))), r, g, b)
+            end
+            for index = 1, 12 do
+                local p = (e * (0.35 + 0.02 * index) + index * 0.29) % 1
+                local size = 0.35 + 0.65 * scatter(index, 84)
+                Tint(Put(scene, "free" .. index, "bubble", 6, POT[1] + (scatter(index, 85) - 0.35) * 110 * p + 5 * sin(e * 2 + index), RIM - 14 - 110 * p,
+                    up * smooth(p * 6) * (1 - smooth((p - 0.8) / 0.1)), 0, size), r, g, b)
+            end
+        end,
+        -- It worked!
+        gold = function(scene, e)
+            scene.brew, scene.brewed = GOLD, window(e, 0.3, 9, 0.7, 1)
+            local bright = window(e, 0.5, 8.4, 0.6, 1.2)
+            Glow(scene, "gilt", 0, POT[1], POT[2] - 18, 150, 130, 0.42 * bright * (0.9 + 0.1 * sin(e * 5)), 1, 0.72, 0.25)
+            for index = 1, 26 do
+                local s = e - 0.8 - 0.13 * index
+                if s > 0 then
+                    local luck, other = scatter(index, 91), scatter(index, 92)
+                    local floorY = 586 + 9 * scatter(index, 93)
+                    -- Up out of the pot, down to the ground, one small bounce.
+                    local lift, pull = 105 + 45 * other, 190
+                    local drift = -26 + 112 * luck
+                    local land = (lift + math.sqrt(lift * lift + 2 * pull * (floorY - POT[2]))) / pull
+                    local hop = 0.32
+                    local x, y = POT[1] + drift * min(s, land + hop) / 1.0, floorY
+                    if s < land then y = POT[2] - lift * s + pull * s * s / 2
+                    elseif s < land + hop then local f = (s - land) / hop; y = floorY - 26 * f * (1 - f) end
+                    x = max(17, min(196, x))
+                    local still = s >= land + hop
+                    local turn = still and 1 or cos(s * 13 + index)
+                    local low = s < 0.2 and RIM or nil
+                    Tint(Put(scene, "coin" .. index, "coin", still and 5 or 6, x, y, 1 - smooth((e - 8 - 0.8 * other) / 0.7), still and 0 or 30 * sin(s * 4),
+                        (math.abs(turn) < 0.12 and 0.12 or turn) * 0.95, still and 0.42 or 0.95, low), 1, 1, 1)
+                    if still then
+                        Glow(scene, "glint" .. index, 7, x + 1, y - 1, 9, 9, 0.8 * bright * max(0, sin(e * 3 + index * 1.9) - 0.75) * 4, 1, 0.9, 0.6)
+                    end
+                end
+            end
+        end,
+    },
+}

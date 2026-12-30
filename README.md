@@ -429,7 +429,7 @@ the holiday aside until next year, and **Seasonal themes** turns them all off.
   It runs only while the window is open, and **Theme effects** turns it off.
 - `src/SkinScene.lua` runs what builds up at the foot of the menu: the timing,
   clicking and shuffling every theme shares, and drawing for the painted scenes.
-- `src/SkinScenes.lua` has the Moonwell, Forge, Crypt and Winter Veil scenes. Add a function
+- `src/SkinScenes.lua` has the Moonwell, Forge, Crypt, Totem, Tusk, Voodoo and Winter Veil scenes. Add a function
   to a theme's `endings` and it joins the rotation. Their sprites are `scene` in
   `LIFE` in `tools/build_skins.py`.
 - `src/SkinHeap.lua` is Ivy's falling leaves: they hang, drop, pile up and get
