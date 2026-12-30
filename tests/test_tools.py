@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "tools"
 sys.path.insert(0, str(TOOLS))
 from release_check import lua_command
+from skins import offers_skins
 
 
 def run(*args: str, cwd: Path | None = None, expect: int = 0) -> str:
@@ -70,7 +71,15 @@ def main() -> int:
         shutil.copytree(ROOT / "skins", addon / "Libs/HammerCore/Skins")
         run(sys.executable, str(TOOLS / "check.py"), str(addon))
         shutil.rmtree(addon / "Libs/HammerCore/Skins")
+        # However the opt-in is written, and wherever the addon's own code is.
+        nested = addon / "Modules/Setup.lua"
+        nested.parent.mkdir(exist_ok=True)
+        nested.write_text('HC:Init({ name = "x", skins = { default = "ivy" } })\n')
         options.write_text(before)
+        assert offers_skins(addon), "a one-line spec in a subfolder counts"
+        nested.write_text('-- HC:Init({ skins = { default = "ivy" } })\nlocal skins = { 1, 2 }\n')
+        assert not offers_skins(addon), "a comment or another table called skins doesn't"
+        shutil.rmtree(nested.parent)
         stray = addon / "Stray.lua"
         stray.write_text("local x = 1\n")
         out = run(sys.executable, str(TOOLS / "toc_check.py"), str(addon), expect=1)

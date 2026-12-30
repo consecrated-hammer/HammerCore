@@ -214,6 +214,7 @@ function Quiz:Publish(destination)
 end
 
 function Quiz:Create()
+    if HC.Skin then HC.Skin.CatchUp(self) end
     if self.frame then return self.frame end
     local frame = CreateFrame("Frame", HC.FrameName("Quiz"), UIParent, "BackdropTemplate")
     frame:SetSize(WIDTH, 340)

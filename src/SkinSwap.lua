@@ -84,12 +84,16 @@ local function shown(owner)
     return owner and owner.frame and owner.frame:IsShown() or false
 end
 
+-- The welcome tour and the quiz keep their place, and their look, while
+-- they're open.  A tour that combat has hidden is still open: it comes back.
+local function popupBusy(owner)
+    if owner == HC.Welcome and owner.resume then return true end
+    return (owner == HC.Welcome or owner == HC.Quiz) and shown(owner)
+end
+
 local function exchangePopups(from, key)
     for _, slot in ipairs(popupSlots()) do
-        -- The welcome tour and the quiz keep their place, and their look,
-        -- while they're open.
-        local busy = (slot.owner == HC.Welcome or slot.owner == HC.Quiz) and shown(slot.owner)
-        if busy then
+        if popupBusy(slot.owner) then
             local kept = Swap.kept[slot.owner] or {}
             Swap.kept[slot.owner] = kept
             kept.current = kept.current or from
@@ -124,9 +128,16 @@ local function openOwned()
     return open
 end
 
--- Brings one of the addon's windows up to the theme in use, before it's shown.
+-- Brings a window that sat out a swap up to the theme in use, before it's
+-- shown: one of the addon's, or HammerCore's own tour and quiz.
 function HC.Skin.CatchUp(owner)
     if not HC.Skin.Offered() then return end
+    local kept, key = Swap.kept[owner], HC.Skin.Key()
+    if kept and kept.current and kept.current ~= key and not popupBusy(owner) then
+        for _, slot in ipairs(popupSlots()) do
+            if slot.owner == owner then exchange(slot, kept.current, key) end
+        end
+    end
     for _, slot in ipairs(owned) do
         if slot.owner == owner and Swap.kept[owner] then
             exchangeOwned(slot, HC.Skin.Key(), HC.Skin.Key())

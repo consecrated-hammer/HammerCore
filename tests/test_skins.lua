@@ -349,6 +349,36 @@ do
     equal(HC.Welcome.frame, tour, "and returns with its own theme")
 end
 
+-- Once closed, it opens next time in the theme chosen while it was up.
+for _, name in ipairs({ "Welcome", "Quiz" }) do
+    local HC = addon({}, OFFER)
+    open(HC)
+    local first = HC[name]:Create()
+    first:Show()
+    HC.Skin.Choose("ivy")
+    equal(HC[name]:Create(), first, name .. " keeps its look while open")
+    first:Hide()
+    local second = HC[name]:Create()
+    equal(second ~= first, true, name .. " catches up when it next opens")
+    equal(second.hcSkin ~= first.hcSkin, true, name .. " wears the new theme")
+    HC.Skin.Choose("stable")
+    equal(HC[name].frame, first, name .. " was put away under its own theme")
+end
+
+-- A tour that combat has hidden isn't finished, so a swap leaves it be.
+do
+    local HC = addon({}, OFFER)
+    open(HC)
+    local tour = HC.Welcome:Create()
+    tour:Show()
+    HC.Welcome:CombatStarted()
+    equal(tour:IsShown(), false, "combat hides the tour")
+    HC.Skin.Choose("ivy")
+    HC.Welcome:CombatEnded()
+    equal(HC.Welcome.frame, tour, "the hidden tour is kept")
+    equal(tour:IsShown(), true, "and comes back after combat")
+end
+
 -- A theme that can't be built leaves the old one up and the choice alone.
 do
     local saved = {}

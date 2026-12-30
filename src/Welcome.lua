@@ -386,6 +386,7 @@ end
 -- ── The window ─────────────────────────────────────────────────────────────
 
 function Welcome:Create()
+    if HC.Skin then HC.Skin.CatchUp(self) end
     if self.frame then return self.frame end
     local frame = CreateFrame("Frame", HC.FrameName("Welcome"), UIParent, "BackdropTemplate")
     frame:SetSize(WIDTH, 400)
