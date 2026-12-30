@@ -28,6 +28,8 @@ Skin.RACES = {
     Orc = "tusk", Troll = "voodoo", Tauren = "totem", Scourge = "crypt",
     Skyborne = "zephyr",
 }
+-- A different painted theme each time settings opens.
+Skin.RANDOM = "random"
 -- The window the art was laid out for, and how much bigger a painted window
 -- is than a plain one, so the pages inside keep the same space.
 Skin.WIDTH, Skin.HEIGHT, Skin.HEADER, Skin.RAIL = 1016, 736, 128, 214
@@ -47,12 +49,13 @@ end
 
 function Skin.Label(key)
     if key == Skin.MATCH then return "Match race" end
+    if key == Skin.RANDOM then return "Random" end
     if key == Skin.PLAIN then return "Plain" end
     return HC.SkinArt[key] and HC.SkinArt[key].name or key
 end
 
 local function exists(key)
-    return key == Skin.PLAIN or HC.SkinArt[key] ~= nil
+    return key == Skin.PLAIN or key == Skin.RANDOM or HC.SkinArt[key] ~= nil
 end
 
 function Skin.MatchesRace()
@@ -61,8 +64,8 @@ end
 
 -- What the Theme dropdown lists.
 function Skin.Choices()
-    if not Skin.MatchesRace() then return Skin.ORDER end
-    return { Skin.MATCH, unpack(Skin.ORDER) }
+    if not Skin.MatchesRace() then return { Skin.RANDOM, unpack(Skin.ORDER) } end
+    return { Skin.MATCH, Skin.RANDOM, unpack(Skin.ORDER) }
 end
 
 local function default()
@@ -84,10 +87,22 @@ local function forRace()
     return race and Skin.RACES[race] or default()
 end
 
+-- Draws a painted theme other than `last`. The draw holds until the next one,
+-- so everything that asks in between gets the same answer.
+local function roll(last)
+    local pool = {}
+    for _, key in ipairs(Skin.ORDER) do
+        if key ~= Skin.PLAIN and key ~= last and HC.SkinArt[key] then pool[#pool + 1] = key end
+    end
+    Skin.rolled = pool[math.random(#pool)]
+    return Skin.rolled
+end
+
 -- The theme that comes to.
 function Skin.Chosen()
     if not Skin.Offered() then return Skin.PLAIN end
     local key = Skin.Picked()
+    if key == Skin.RANDOM then return Skin.rolled or roll() end
     return key == Skin.MATCH and forRace() or key
 end
 
@@ -103,16 +118,34 @@ end
 
 function Skin.Choose(key)
     local state, from = HC.State(), Skin.Key()
-    local before = state.skin
+    local before, rolled = state.skin, Skin.rolled
     -- Latched first, so the open window's theme holds until the swap.
     Skin.latched = from
     state.skin = key ~= Skin.MATCH and key or nil
+    if key == Skin.RANDOM then roll(from) end
     local ok, err = Skin.Swap.To(Skin.Chosen())
     if not ok then
-        state.skin = before
+        state.skin, Skin.rolled = before, rolled
         HC.Print(Skin.Label(key) .. " could not be built: " .. tostring(err))
     end
     return ok
+end
+
+-- Settings is about to open. On Random that means another theme, except the
+-- first time, when there's nothing to change from, or while a question or a
+-- copy box is up, since changing would close it unanswered.
+function Skin.Opening()
+    if not Skin.Offered() or Skin.Picked() ~= Skin.RANDOM then return end
+    local settings, copy = HC.Settings, HC.Copy and HC.Copy.frame
+    if not settings.window or settings:IsShown() then return end
+    if HC.Dialog:IsShown() or (copy and copy:IsShown()) then return end
+    local from = Skin.Key()
+    local key = roll(from)
+    local ok, err = Skin.Swap.To(key)
+    if not ok then
+        Skin.rolled = from
+        HC.Print(Skin.Label(key) .. " could not be built: " .. tostring(err))
+    end
 end
 
 -- Colours for a painted theme: sampled from its art where they sit on it, and

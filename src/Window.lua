@@ -1203,7 +1203,7 @@ function Settings:CreateThemeSelect(footer, x, y)
         Skin.Choose(key)
         refresh()
     end)
-    UI.AttachHint(button, "Theme", "How " .. HC.name .. "'s windows look.")
+    UI.AttachHint(button, "Theme", "How " .. HC.name .. "'s windows look. Random changes it each time you open settings.")
     refresh()
     self.themeSelect = button
     return button
@@ -1226,6 +1226,7 @@ function Settings:Show(name, tab)
             return false
         end
     end
+    if HC.Skin then HC.Skin.Opening() end
     local built, err = pcall(self.Create, self)
     if not built or not self.window then
         HC.Print("settings could not be built: " .. tostring(err))

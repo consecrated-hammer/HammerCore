@@ -92,7 +92,9 @@ do
     UnitRace = function() return "Orc", "Orc" end
     local retail = open(addon({}, { default = "ivy" }))
     equal(retail.themeSelect.text, "Ivy", "Retail starts on the default")
-    equal(#addon({}, OFFER).Skin.Choices(), 12, "and doesn't offer to match")
+    local choices = addon({}, OFFER).Skin.Choices()
+    equal(#choices, 13, "every theme and Random")
+    equal(choices[1], "random", "and doesn't offer to match")
     WOW_PROJECT_ID = 99
     local function race(name) UnitRace = function() return name, name end end
     for name, key in pairs({ NightElf = "moonwell", Human = "castle", Orc = "tusk", Scourge = "crypt",
@@ -109,7 +111,7 @@ do
     race("Scourge")
     local settings = open(HC)
     equal(settings.themeSelect.text, "Match race", "the dropdown says so")
-    equal(HC.Skin.Choices()[1], "race", "it's listed first")
+    equal(table.concat(HC.Skin.Choices(), " ", 1, 3), "race random plain", "it's listed first")
     HC.Skin.Choose("castle")
     equal(HC.Skin.Key(), "castle", "a pick wins")
     equal(settings.themeSelect.text, "Castle", "and is named")
@@ -119,6 +121,61 @@ do
     equal(saved.hammerCore.skin, nil, "going back forgets the pick")
     equal(HC.Skin.Key(), "tusk", "and matches the race")
     UnitRace, WOW_PROJECT_ID, WOW_PROJECT_MAINLINE = real, project, mainline
+end
+
+-- Random is a different painted theme each time settings opens, and only then.
+do
+    local saved = {}
+    local HC = addon(saved, OFFER)
+    local settings = open(HC)
+    equal(HC.Skin.Choose("random"), true, "Random can be picked")
+    equal(saved.hammerCore.skin, "random", "and is saved")
+    equal(settings.themeSelect.text, "Random", "the dropdown says Random")
+    equal(HC.Skin.Key() ~= "stable", true, "it changes straight away")
+    local seen, last = {}, HC.Skin.Key()
+    for _ = 1, 120 do
+        settings:Show("General")
+        equal(HC.Skin.Key(), last, "an open window keeps its theme")
+        equal(HC.Skin.Chosen(), last, "whoever asks")
+        settings:Hide()
+        equal(HC.Skin.Key(), last, "closing changes nothing")
+        settings:Show("General")
+        local key = HC.Skin.Key()
+        equal(key ~= last, true, "opening never repeats the last one")
+        equal(key ~= "plain", true, "or lands on Plain")
+        equal(settings.window:IsShown(), true, key .. " is showing")
+        equal(settings.selected, "General", "on the page asked for")
+        equal(settings.themeSelect.text, "Random", "still set to Random")
+        equal(next(settings.errors), nil, key .. " built every page")
+        seen[key], last = true, key
+    end
+    for _, key in ipairs(HC.Skin.ORDER) do equal(seen[key] or false, key ~= "plain", key .. " in the draw") end
+
+    settings:Hide()
+    local cancelled = false
+    HC.Dialog:Confirm({ text = "Sure?", onCancel = function() cancelled = true end })
+    settings:Show("General")
+    equal(HC.Skin.Key(), last, "an open question holds the theme")
+    equal(HC.Dialog:IsShown() and not cancelled, true, "and stays up")
+    HC.Dialog:Dismiss()
+
+    settings:Hide()
+    local real = HC.Skin.Swap.To
+    HC.Skin.Swap.To = function() return false, "no art" end
+    settings:Show("General")
+    equal(settings.window:IsShown(), true, "a theme that won't build doesn't stop settings opening")
+    equal(HC.Skin.Chosen(), last, "in the one before")
+    HC.Skin.Swap.To = real
+
+    HC.Skin.Choose("forge")
+    settings:Hide()
+    settings:Show("General")
+    equal(HC.Skin.Key(), "forge", "picking a theme stops the draw")
+
+    local later = addon({ hammerCore = { skin = "random" } }, OFFER)
+    local first = later.Skin.Chosen()
+    open(later)
+    equal(later.Skin.Key(), first, "the first window matches anything already on screen")
 end
 
 -- An addon's own windows change with the settings window.
@@ -372,10 +429,10 @@ do
         local c = part.texture.coords
         return math.deg(math.atan2(-(c[6] - c[2]) * part.h, (c[5] - c[1]) * part.w))
     end
-    local LOOSE = { drift = true, rise = true, fall = true }
+    local LOOSE = { drift = true, rise = true, fall = true, wisp = true }
     local function near(a, b) return math.abs((a - b + 180) % 360 - 180) < 0.01 end
     local kinds = {}
-    for _, key in ipairs({ "cog", "zephyr", "ivy", "voodoo", "totem" }) do
+    for _, key in ipairs({ "cog", "zephyr", "ivy", "moonwell", "voodoo", "totem" }) do
         HC = addon({ hammerCore = { skin = key } }, OFFER)
         open(HC)
         local life = HC.Skin.Life.all[1]
@@ -391,13 +448,16 @@ do
                     assert(math.abs(now) <= 118.01, "the needle stays on its dial")
                 elseif part.kind == "swing" then
                     assert(math.abs(now) <= part.a * 1.3, "nothing swings too far")
+                elseif part.kind == "fall" then
+                    assert(math.abs(now) <= 40, "a leaf never turns over")
                 end
             end
         end
         for index, part in ipairs(life.parts) do
             kinds[part.kind] = true
             local wide = part.kind == "needle" and 100 or part.kind == "swing" and part.a * 0.7
-                or part.kind == "rise" and 8 or 180
+                or part.kind == "rise" and 8 or part.kind == "fall" and 50
+                or part.kind == "wisp" and part.a == 0 and -1 or 180
             assert(range[index][2] - range[index][1] > wide, key .. " " .. part.kind .. " is easy to see")
         end
         HC.Skin.Life.SetOn(false)
@@ -408,7 +468,7 @@ do
             end
         end
     end
-    assert(kinds.gear and kinds.needle and kinds.swing and kinds.drift and kinds.rise and kinds.fall, "every kind was tried")
+    assert(kinds.gear and kinds.needle and kinds.swing and kinds.drift and kinds.rise and kinds.fall and kinds.wisp, "every kind was tried")
     wow.methods.SetTexCoord = real
     equal(#addon({}, OFFER).Skin.Life.all, 0, "nothing runs before the window is opened")
 end

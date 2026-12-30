@@ -65,7 +65,9 @@ TUCK = 14   # units a post carries on up behind the header frame
 #        bottom), the same point in the sheet in pixels, pixels a unit, then two numbers:
 #        gear: degrees a second. needle: resting angle, seconds a cycle. swing: degrees, pace.
 #        drift: how far, seconds a cycle. rise: a puff, how far up, seconds; list it twice in a
-#        row and the two take turns. fall: a leaf coming down now and then, how far, seconds.
+#        row and the two take turns. fall: a leaf coming down now and then, how far, seconds; list
+#        two in a row, one each side, and they take turns. wisp: a light that wanders, added
+#        over the art, degrees a second, seconds behind the others on its path.
 #        Later parts are drawn over earlier ones. The box must hold the part however far it turns.
 # motes: x, y and width they start from, how far they rise, seconds, how many, size, strength, colour.
 LIFE = {
@@ -88,7 +90,8 @@ LIFE = {
                         ("Header", "swing", 25.1, 44.3, -22.3, -8.7, 19.7, 30.1, 441.1, 27.3, 2, 11, 1.6),
                         ("Header", "swing", 11.9, 68.1, -13.9, -3.5, 15.9, 28.2, 135.2, 214.3, 2, 10, 1.3),
                         ("Header", "swing", 986.2, 1.3, -34.7, -7.0, 28.2, 33.1, 202.5, 26.6, 2, 9, 1.2),
-                        ("Rail", "fall", 176.0, 420.0, -11.5, -11.5, 11.5, 11.5, 457.0, 232.3, 2, 150, 17)],
+                        ("Rail", "fall", 187, 458, -17, -17, 17, 17, 120, 421, 2.1, 112, 26),
+                         ("Rail", "fall", 24, 452, -17, -17, 17, 17, 370, 421, 2.1, 116, 26)],
                 motes=(24, 566, 40, 70, 9, 5, 5, .7, (120, 235, 220))),
     "stable": dict(glows=[("Rail", "flame", 178, 543, 62, 66, .42)],
                    bends=[("Header", "leaf", 60, 3, 100, 42, 77, 33, 1.5, .6)],
@@ -109,6 +112,11 @@ LIFE = {
                  motes=(90, 578, 32, 75, 5, 5, 3.5, .9, (255, 130, 50))),
     "moonwell": dict(glows=[("Rail", "breath", 111, 579, 84, 32, .9), ("Header", "breath", 60, 33, 58, 52, .4)],
                      bends=[("Rail", "water", 78, 570, 146, 590, 111, 579, 2.6, .7)],
+                     moving=[("Rail", "wisp", 107, 514, -9, -9, 9, 9, 420, 128, 4.2, 0, 1.1),
+                             ("Rail", "wisp", 107, 514, -12, -12, 12, 12, 420, 128, 3.2, 0, .7),
+                             ("Rail", "wisp", 107, 514, -16, -16, 16, 16, 420, 128, 2.4, 0, .35),
+                             ("Rail", "wisp", 107, 514, -25, -25, 25, 25, 90, 128, 2.45, 14, 0),
+                             ("Rail", "wisp", 107, 514, -25, -25, 25, 25, 256, 128, 2.45, -23, 0)],
                      motes=(30, 575, 150, 70, 10, 6, 4.5, .7, (170, 220, 235))),
     "cog": dict(glows=[("Header", "breath", 53, 38, 84, 76, .45), ("Rail", "breath", 196, 552, 48, 62, .6),
                        ("Edge", "breath", 45, 545, 26, 44, .6)],
@@ -539,8 +547,10 @@ def moving(skin, out):
     art = np.asarray(Image.open(MASTERS / f"{skin}-parts.webp").convert("RGBA")).astype(float)
     high, wide = art.shape[:2]
     for name, kind, _, _, left, top, right, bottom, u, v, scale, amount, _ in LIFE[skin]["moving"]:
+        if kind == "fall":   # tipping towards you reads further up and down the sheet
+            top, bottom = top / .64, bottom / .64
         # as far as the box reaches when turned: past the sheet would show
-        most = np.radians(amount if kind == "swing" else 12 if kind == "rise" else 180)
+        most = np.radians(amount if kind == "swing" else 12 if kind == "rise" else 40 if kind == "fall" else 180)
         for angle in np.linspace(-most, most, 73):
             for x in (left, right):
                 for y in (top, bottom):

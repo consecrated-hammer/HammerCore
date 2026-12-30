@@ -400,7 +400,9 @@ Forge, Crypt, Tusk, Castle, Cog, Voodoo, Totem and Zephyr. WoW Forever adds
 Match race on top and starts there. `Skin.RACES` has a theme for every race on
 Forever. Retail has more races than there are themes, so it starts on the
 addon's `default`. A pick is for every character, is saved as
-`hammerCore.skin` and shows straight away. Addons that don't opt in look the
+`hammerCore.skin` and shows straight away. Random, also on the list, draws a
+different painted theme each time settings opens, never Plain and never the
+same one twice running. Addons that don't opt in look the
 same as before and don't ship the art, which adds about 17 MB on disk.
 
 - `T.Surface` paints panels, fields and buttons by background role. Pass
