@@ -537,22 +537,30 @@ do
     -- A third of a pile can be clicked, and goes early.
     local button = heap.button
     seen, last = {}, heap.clearing
-    for _ = 1, 24 do
+    for go = 1, 24 do
         life.time = heap.began + heap.full + H.CLEAR
         tick(life.driver, 0.04)
-        local function down()
-            local n = 0
-            for _, leaf in ipairs(heap.leaves) do if heap.landed[leaf] then n = n + 1 end end
-            return n
-        end
+        -- Every other round is hurried along by clicking.
+        local clicks, falling = 0, {}
         repeat
-            assert(not button.mouseEnabled, "too small a pile ignores the mouse")
-            equal(H.Pop(heap), false, "and can't be set off")
-            tick(life.driver, 0.1)
-        until down() >= H.RIPE
-        equal(button.mouseEnabled, true, "a third full, it can be clicked")
-        assert(life.time - heap.began < 50, "well before it's full")
-        assert(button.height > 10 and button.height < 110, "and only the pile takes the mouse")
+            equal(H.Pop(heap), false, "too small a pile can't be set off")
+            if go % 2 == 0 and life.time > heap.began + 1 + clicks * 0.7 then
+                clicks = clicks + 1
+                button.scripts.OnClick()
+                assert(heap.began + heap.full > life.time, "an early click doesn't clear it")
+            end
+            tick(life.driver, 0.04)
+            for index, leaf in ipairs(heap.leaves) do
+                local at = leaf.texture.alpha > 0 and { spot(leaf) } or false
+                local from = falling[index]
+                if from then
+                    assert(at and math.abs(at[1] - from[1]) < 8 and math.abs(at[2] - from[2]) < 8, "a shaken leaf doesn't jump")
+                end
+                assert(not at or (at[1] > 8 and at[1] < 206), "a gliding leaf stays inside the menu")
+                falling[index] = at
+            end
+        until heap.down >= H.RIPE
+        assert(life.time - heap.began < (go % 2 == 0 and 14 or 50), "ripe well before it's full, and sooner with clicks")
         local before = { spot(heap.leaves[1]) }
         button.scripts.OnEnter()
         for _ = 1, 10 do tick(life.driver, 0.04) end
@@ -567,8 +575,9 @@ do
         last, seen[name] = name, true
         for index, leaf in ipairs(heap.leaves) do was[index] = leaf.texture.alpha > 0 and { spot(leaf) } or false end
         button.scripts.OnClick()
-        equal(button.mouseEnabled, false, "one click is enough")
-        equal(H.Pop(heap), false, "and a second does nothing")
+        local gone = heap.full
+        button.scripts.OnClick()
+        equal(heap.full, gone, "a second click does nothing")
         local start = life.time
         while life.time < start + H.CLEAR - 0.1 do
             tick(life.driver, 0.04)
