@@ -17,6 +17,6 @@ HC.AddonsData = {
         features = { "Host in chat, no addon needed to play", "Solo quick play for idle moments", "A new daily question" } },
     { name = "CheckMark", category = "Markers", line = "Raid markers for your party, so everyone's easy to spot.", joke = "Skull on the tank, every time.", url = "https://www.curseforge.com/wow/addons/checkmark", launched = "2026-08-29", retail = true, forever = true, tall = 0.762,
         features = { "Pops up when your party forms", "Friends keep their marker on any alt", "Learns the markers you give people" } },
-    { name = "Speedster", category = "Travel", line = "One key for the fastest way to get around.", joke = "Go zoom-zoom!", url = "https://www.curseforge.com/wow/addons/speedster", launched = "2026-02-23", forever = true, tall = 0.613,
+    { name = "Speedster", category = "Travel", line = "One key for the fastest way to get around.", joke = "Go zoom-zoom!", url = "https://www.curseforge.com/wow/addons/speedster", launched = "2026-02-23", retail = true, forever = true, tall = 0.613,
         features = { "Picks your fastest form or spell", "Keeps up as you learn new ones", "No macros to set up" } },
 }
