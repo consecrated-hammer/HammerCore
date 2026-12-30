@@ -9,6 +9,7 @@
     <Script file="SkinScene.lua"/>
     <Script file="SkinHeap.lua"/>
     <Script file="SkinScenes.lua"/>
+    <Script file="SkinScenes2.lua"/>
     <Script file="IconStyle.lua"/>
     <Script file="Masque.lua"/>
     <Script file="Widgets.lua"/>

@@ -15,6 +15,7 @@ local Put, Glow, Tint = Scene.Put, Scene.Glow, Scene.Tint
 local function window(e, from, to, inside, outside)
     return smooth((e - from) / inside) * smooth((to - e) / (outside or inside))
 end
+Scene.Window = window
 
 ---------------------------------------------------------------- Moonwell
 
@@ -41,6 +42,7 @@ local function bird(scene, id, up, down, x, y, angle, size, beat, alpha)
     Put(scene, id .. 1, up, 5, x, y, alpha * (1 - smooth((low - 0.62) / 0.2)), angle, size, dip)
     Put(scene, id .. 2, down, 5, x, y - 3 * low * dip, alpha * smooth((low - 0.42) / 0.2), angle, size, dip)
 end
+Scene.Bird = bird
 
 Scene.Themes.moonwell = {
     draw = function(scene, t, fill, e, left)

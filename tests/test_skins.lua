@@ -476,7 +476,7 @@ do
                 local seen, now = range[index] or { 999, -999 }, angle(part)
                 range[index] = { math.min(seen[1], now), math.max(seen[2], now) }
                 if part.kind == "gear" then
-                    assert(near(now, life.time * part.a), "gears turn evenly")
+                    assert(near(now, (life.time + (life.scene.wound or 0)) * part.a), "gears stay in step with each other")
                 elseif part.kind == "needle" then
                     assert(math.abs(now) <= 118.01, "the needle stays on its dial")
                 elseif part.kind == "swing" then

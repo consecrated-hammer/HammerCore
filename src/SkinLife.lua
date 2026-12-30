@@ -79,10 +79,12 @@ end
 -- How far a cut-out part has turned just now, in degrees clockwise, then how far
 -- it has moved right and down, and its strength.  Without a time it's at rest.
 local TURN = {
-    gear = function(t, part) return t and t * part.a % 360 or 0 end,
-    -- Pressure builds in fits and starts, then the valve lets it go.
-    needle = function(t, part)
+    gear = function(t, part, scene) return t and (t + (scene and scene.wound or 0)) * part.a % 360 or 0 end,
+    -- Pressure builds in fits and starts, then the valve lets it go.  With a
+    -- scene running, it shows how built up that is instead.
+    needle = function(t, part, scene)
         if not t then return part.a end
+        if scene and scene.pressure then return -118 + 236 * math.max(0, math.min(1, scene.pressure)) end
         local round = floor(t / part.b)
         local at = t / part.b - round
         local low, high = 0.18 + 0.12 * scatter(round, 1), 0.68 + 0.26 * scatter(round, 2)
@@ -141,12 +143,15 @@ function Life.Read(texture, x, y, scale, w, h, l, u, r, d, angle, shows)
         (x + r * c + u * s) / w, (y - r * s + u * c) / h, (x + r * c + d * s) / w, (y - r * s + d * c) / h)
 end
 
-local function turn(part, t, dim)
-    local angle, right, down, strength = TURN[part.kind](t, part)
+local function turn(part, t, dim, scene)
+    local angle, right, down, strength = TURN[part.kind](t, part, scene)
     Life.Read(part.texture, part.u, part.v, part.scale, part.w, part.h, part.left, part.top, part.right, part.bottom, angle)
     if right then
         part.texture:SetPoint("TOPLEFT", part.frame, "TOPLEFT", part.atX + right, -(part.atY + down))
         part.texture:SetAlpha(strength * (dim or 1))
+    elseif scene then
+        -- One can be off on an adventure of its own.
+        part.texture:SetAlpha(t and scene.lost == part.index and 0 or 1)
     end
 end
 
@@ -159,7 +164,7 @@ local function step(life, t)
         local e = life.scene.ended and t - life.scene.ended or 0
         dim = 1 - 0.75 * smooth(e) * smooth((9.6 - e) / 1.2)
     end
-    for _, part in ipairs(life.parts) do turn(part, t, dim) end
+    for _, part in ipairs(life.parts) do turn(part, t, dim, life.scene) end
     for index, glow in ipairs(life.glows) do
         glow.texture:SetAlpha(math.max(0, math.min(1, glow.level(t, index) * glow.amount)))
     end
@@ -184,7 +189,7 @@ local function show(life)
     local on = Life.On()
     for _, texture in ipairs(life.textures) do texture:SetShown(on) end
     if not on then
-        for _, part in ipairs(life.parts) do turn(part) end
+        for _, part in ipairs(life.parts) do turn(part, nil, nil, life.scene) end
         if life.scene then Life.Scene.Rest(life.scene) end
     end
     life.driver:SetShown(on)

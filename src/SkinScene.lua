@@ -5,7 +5,7 @@ local Life = HC.Skin.Life
 -- At the foot of the menu, something slowly builds up by itself, then ends one of
 -- five ways and starts again.  Clicking hurries it along, and from a third of the
 -- way a click sets off the ending.  This file has the pace they all share, and
--- runs the painted scenes in SkinScenes.lua.  Ivy's leaves are in SkinHeap.lua.
+-- runs the painted scenes in SkinScenes.lua and SkinScenes2.lua.  Ivy's leaves are in SkinHeap.lua.
 
 local sin, cos, pi, min, max = math.sin, math.cos, math.pi, math.min, math.max
 local smooth = Life.Smooth

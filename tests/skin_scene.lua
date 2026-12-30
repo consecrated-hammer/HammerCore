@@ -26,6 +26,9 @@ wow.methods.SetTexCoord = function(texture, ...)
     if real then return real(texture, ...) end
 end
 
+-- What stays when effects are off.
+local KEPT = { forge = "hammer", castle = "sword" }
+
 return function(key)
     local HC = open(key)
     local life = HC.Skin.Life.all[1]
@@ -109,10 +112,10 @@ return function(key)
     HC.Skin.Life.SetOn(false)
     equal(scene.button:IsShown(), false, "off, there's nothing to click")
     for id, texture in pairs(scene.pieces) do
-        equal(texture:IsShown(), id == "hammer", key .. ": off leaves only the hammer")
+        equal(texture:IsShown(), id == KEPT[key], key .. ": off leaves only what belongs to the picture")
     end
-    if key == "forge" then
-        equal(scene.pieces.hammer.alpha, 1, "and that can be seen")
+    if KEPT[key] then
+        equal(scene.pieces[KEPT[key]].alpha, 1, "and that can be seen")
     end
     HC.Skin.Life.SetOn(true)
     tick(life.driver, 0.04)
