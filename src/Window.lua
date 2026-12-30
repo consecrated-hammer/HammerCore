@@ -341,7 +341,7 @@ function Settings:Create()
     width, height = width + grow, height + grow
     local headerHeight = themed and HC.Skin.HEADER or HEADER_HEIGHT
     self.toolRight = themed and rim - 13 - HC.Skin.INSET or -UI.PAD
-    self.toolTop = themed and rim - 61 or -52
+    self.toolTop = themed and rim - 56 or -52
 
     local frame = CreateFrame("Frame", HC.FrameName("SettingsFrame"), UIParent, "BackdropTemplate")
     frame:SetSize(width, height)
@@ -485,7 +485,7 @@ function Settings:Create()
 
     -- A page's own action (spec.headerAction), such as opening a live
     -- preview, on the right of the header under the window controls.
-    local action = UI.Button(header, 170, 24)
+    local action = UI.Button(header, 170, themed and 22 or 24)
     action:SetPoint("TOPRIGHT", header, "TOPRIGHT", self.toolRight, self.toolTop)
     action:Hide()
     action:SetScript("OnClick", function(self)
@@ -986,7 +986,7 @@ end
 
 function Settings:CreateSearch(header)
     local box = CreateFrame("EditBox", nil, header, "BackdropTemplate")
-    box:SetSize(self.SEARCH_WIDTH, HC.Skin and HC.Skin.Offered() and 26 or 24)
+    box:SetSize(self.SEARCH_WIDTH, HC.Skin and HC.Skin.Offered() and 22 or 24)
     box:SetPoint("TOPRIGHT", header, "TOPRIGHT", self.toolRight, self.toolTop)
     box:SetAutoFocus(false)
     box:SetFontObject(ChatFontNormal)
