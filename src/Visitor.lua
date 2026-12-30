@@ -93,10 +93,11 @@ local KINDS = {
     totem = { cell = 10, time = 3.2, move = function(t)
         return flutter(t, 3.2, 19, 1.5, 34, 0)
     end },
-    zephyr = { cell = 11, time = 2.4, move = function(t)
-        local at = min(1, t / 2.4)
-        local left = 1 - smooth(at)
-        return 64 * left, 40 * left * (0.6 + 0.4 * cos(at * 7)), -14 * left * sin(at * 7 + 1), smooth(at * 6)
+    -- A wind chime let down on its rope, swinging from the top of it.
+    zephyr = { cell = 11, time = 3, move = function(t)
+        local swing = 26 * exp(-1.1 * t) * sin(t * 6.2 + 0.9) * smooth((3 - t) / 0.7)
+        local a = swing * pi / 180
+        return -12 * sin(a), 12 * (1 - cos(a)) + 34 * (1 - smooth(t / 1.1)), swing, smooth(t * 5)
     end },
     winterveil = { cell = 12, time = 1.4, move = function(t)
         return 0, bounce(t, 42, 0.38), 9 * exp(-3.4 * t) * sin(t * 13) * smooth((1.4 - t) / 0.3), smooth(t * 8)
