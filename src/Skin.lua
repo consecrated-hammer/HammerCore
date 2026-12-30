@@ -205,6 +205,8 @@ local PARTS = {
     button = { height = 30, most = 1.3 }, field = { height = 30, most = 1.3 },
 }
 local ROLE = { field = "field", rail = "field", outer = "window" }
+-- How wide a card's painted edge is, in the same units as its height.
+local RIM = 4
 
 local function slices(frame, name, level)
     local set = { name = name }
@@ -230,6 +232,9 @@ local function layout(frame, set, hollow)
     local cx = whole and pw * 0.32 / unit * k or ph * 0.36 / unit * k
     cx = math.min(cx, w / 2)
     local cy = math.min(ph * 0.36 / unit * k, h / 2)
+    -- A window's own board runs right up to the rim, so none of the card's
+    -- darker middle may come along with it.
+    if hollow then cx, cy = math.min(RIM * k, w / 2), math.min(RIM * k, h / 2) end
     local tx, ty = cx * unit / k, cy * unit / k
     local xs = { 0, cx, w - cx, w }
     local ys = { 0, cy, h - cy, h }
