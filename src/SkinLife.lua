@@ -253,7 +253,10 @@ function Life.Build(frames, art, width, tall)
         life.parts[index] = part
     end
 
-    if art.heap then life.heap = Life.Heap.Build(art.heap, art.sheet, frames.Rail, PIECE.Rail.y, add) end
+    if art.heap then
+        life.heap = Life.Heap.Build(art.heap, art.sheet, frames.Rail, PIECE.Rail.y, add)
+        life.textures[#life.textures + 1] = life.heap.button
+    end
 
     local m = art.motes
     if m then

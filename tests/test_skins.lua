@@ -534,7 +534,63 @@ do
         assert(heap.fox.alpha == 0 and heap.caps[1].alpha == 0, "and leaves nothing behind")
     end
     equal(count, 5, "all five were seen")
+    -- A third of a pile can be clicked, and goes early.
+    local button = heap.button
+    seen, last = {}, heap.clearing
+    for _ = 1, 24 do
+        life.time = heap.began + heap.full + H.CLEAR
+        tick(life.driver, 0.04)
+        local function down()
+            local n = 0
+            for _, leaf in ipairs(heap.leaves) do if heap.landed[leaf] then n = n + 1 end end
+            return n
+        end
+        repeat
+            assert(not button.mouseEnabled, "too small a pile ignores the mouse")
+            equal(H.Pop(heap), false, "and can't be set off")
+            tick(life.driver, 0.1)
+        until down() >= H.RIPE
+        equal(button.mouseEnabled, true, "a third full, it can be clicked")
+        assert(life.time - heap.began < 50, "well before it's full")
+        assert(button.height > 10 and button.height < 110, "and only the pile takes the mouse")
+        local before = { spot(heap.leaves[1]) }
+        button.scripts.OnEnter()
+        for _ = 1, 10 do tick(life.driver, 0.04) end
+        local x, y = spot(heap.leaves[1])
+        assert(y ~= before[2] and math.abs(y - before[2]) < 2, "it rustles under the mouse")
+        button.scripts.OnLeave()
+        for _ = 1, 20 do tick(life.driver, 0.04) end
+        x, y = spot(heap.leaves[1])
+        assert(math.abs(x - before[1]) < 0.2 and math.abs(y - before[2]) < 0.2, "and settles again")
+        local name, was = heap.clearing, {}
+        assert(name ~= last, "never the same thing twice running, clicked or not")
+        last, seen[name] = name, true
+        for index, leaf in ipairs(heap.leaves) do was[index] = leaf.texture.alpha > 0 and { spot(leaf) } or false end
+        button.scripts.OnClick()
+        equal(button.mouseEnabled, false, "one click is enough")
+        equal(H.Pop(heap), false, "and a second does nothing")
+        local start = life.time
+        while life.time < start + H.CLEAR - 0.1 do
+            tick(life.driver, 0.04)
+            for index, leaf in ipairs(heap.leaves) do
+                if leaf.texture.alpha > 0.02 then
+                    assert(was[index], "no new leaves join in")
+                    x, y = spot(leaf)
+                    assert(x > 5 and x < 209 and y > 370 and y < 600, name .. " keeps its leaves inside the menu")
+                    if was[index][1] then
+                        assert(math.abs(x - was[index][1]) < 16 and math.abs(y - was[index][2]) < 16, name .. " doesn't jump")
+                    end
+                    was[index] = { x, y }
+                end
+            end
+        end
+        for _, leaf in ipairs(heap.leaves) do assert(leaf.texture.alpha < 0.01, name .. " clears a small pile") end
+        assert(heap.fox.alpha == 0 and heap.caps[1].alpha == 0, "and leaves nothing behind")
+    end
+    for name in pairs(H.CLEARING) do assert(seen[name], name .. " can be clicked for") end
+
     HC.Skin.Life.SetOn(false)
+    equal(button:IsShown(), false, "off, there's nothing to click")
     equal(heap.leaves[1].texture:IsShown(), false, "off puts the pile away")
     equal(heap.fox:IsShown(), false, "and the fox")
     wow.methods.SetTexCoord = real

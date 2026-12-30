@@ -422,7 +422,7 @@ same as before and don't ship the art, which adds about 17 MB on disk.
   drifting sparks. `LIFE` in `tools/build_skins.py` says what moves and where.
   It runs only while the window is open, and **Theme effects** turns it off.
 - `src/SkinHeap.lua` is Ivy's falling leaves: they hang, drop, pile up and get
-  cleared. Add another way to clear them to `CLEARING` and it joins the rotation.
+  cleared, early if a big enough pile is clicked. Add another way to clear them to `CLEARING` and it joins the rotation.
 - The masters are in `art/skins`, made with OpenAI's image generator. Run
   `tools/build_skins.py` after changing one (it needs Pillow and NumPy). It
   writes `skins/` and `src/SkinArt.lua`, and fails if words would drop below
