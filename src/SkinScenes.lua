@@ -3,7 +3,7 @@ local HC = ns.HammerCore
 local Life = HC.Skin.Life
 local Scene = Life.Scene
 
--- What builds up at the foot of the menu in Moonwell, Forge and Crypt, and the
+-- What builds up at the foot of the menu in each theme that has a scene, and the
 -- five ways each can end.  Positions are units on the rail's art, as in LIFE in
 -- tools/build_skins.py, and `e` is seconds since the ending began.
 
@@ -33,11 +33,13 @@ local function ripple(scene, id, since, x, wide, strength)
     Glow(scene, id, 0, x, POOL[2], w, w * 0.27, strength * smooth(since * 8) * (1 - smooth(since / 2.4)), 0.55, 0.8, 0.95, "ring")
 end
 
-local function owl(scene, id, x, y, angle, size, beat, alpha)
-    -- The wings change over quickly, so it never looks like two owls.
-    local down = 0.5 - 0.5 * cos(beat * 2 * pi)
-    Put(scene, id .. 1, "owl", 5, x, y, alpha * (1 - smooth((down - 0.62) / 0.2)), angle, size, math.abs(size))
-    Put(scene, id .. 2, "down", 5, x, y - 3 * down, alpha * smooth((down - 0.42) / 0.2), angle, size, math.abs(size))
+-- A bird on the wing: `up` and `down` are its two pictures.
+local function bird(scene, id, up, down, x, y, angle, size, beat, alpha)
+    -- The wings change over quickly, so it never looks like two birds.
+    local low = 0.5 - 0.5 * cos(beat * 2 * pi)
+    local dip = math.abs(size)
+    Put(scene, id .. 1, up, 5, x, y, alpha * (1 - smooth((low - 0.62) / 0.2)), angle, size, dip)
+    Put(scene, id .. 2, down, 5, x, y - 3 * low * dip, alpha * smooth((low - 0.42) / 0.2), angle, size, dip)
 end
 
 Scene.Themes.moonwell = {
@@ -62,12 +64,12 @@ Scene.Themes.moonwell = {
             if f > 0 and f < 1 then
                 local x, y = -50 + 322 * f, 470 + 34 * sin(pi * f)
                 local glide = window(f, 0.2, 0.72, 0.08)
-                owl(scene, "owl", x, y, 11 * cos(pi * f), 1, e * 1.9 * (1 - glide) + 0.02, 1)
+                bird(scene, "owl", "owl", "down", x, y, 11 * cos(pi * f), 1, e * 1.9 * (1 - glide) + 0.02, 1)
                 Put(scene, "image", "owl", -1, x, POOL[2] + 1, 0.3 * exp(-((x - POOL[1]) / 22) ^ 2), 0, 0.6, -0.2)
             end
             f = (e - 5) / 3.2
             if f > 0 and f < 1 then
-                owl(scene, "far", 240 - 262 * f, 446 - 30 * f, 5, -0.55, e * 2.2, 0.8)
+                bird(scene, "far", "owl", "down", 240 - 262 * f, 446 - 30 * f, 5, -0.55, e * 2.2, 0.8)
             end
         end,
         -- A deer leans in for a drink.
@@ -130,9 +132,10 @@ Scene.Themes.moonwell = {
 
 ---------------------------------------------------------------- Forge
 
-local GRIP = { 176.5, 505.6 }         -- the end of the hammer's handle
+local GRIP = { 180, 493.5 }           -- the end of the hammer's handle, as it lies on the anvil
+local WORK = 13                       -- how much higher that is while it's at work
 local BLOCK = { 100, 510 }            -- where the metal sits on the anvil
-local HELD, HIT = 27, 8.5             -- how far the hammer's turned, from how it's painted
+local HELD = 29                       -- how far the hammer's raised: at 0 it lands flat
 local COALS = { { 55, 566 }, { 153, 562 }, { 131, 586 } }
 
 -- Metal's colour, from dull red to nearly white.
@@ -181,19 +184,19 @@ local function forge(scene, e)
     return f, 1 - smooth((f - 0.3) / 3.2), 1 - smooth((e - 8.3) / 1.2)
 end
 
-local function made(scene, name, x, y, middle, alpha, heat, angle, wide, tall)
-    Put(scene, "made", name, 3, x, y, alpha, angle, wide, tall)
-    hot(Put(scene, "madehot", name .. "hot", 4, x, y, alpha * min(1, heat * 1.6), angle, wide, tall), heat)
+local function made(scene, name, x, y, middle, alpha, heat, angle, wide, tall, low)
+    Put(scene, "made", name, 3, x, y, alpha, angle, wide, tall, low)
+    hot(Put(scene, "madehot", name .. "hot", 4, x, y, alpha * min(1, heat * 1.6), angle, wide, tall, low), heat)
     Glow(scene, "warm", 2, x, y - middle, 92, 64, 0.5 * heat * alpha, 1, 0.45, 0.12)
 end
 
-local function hammer(scene, angle)
+local function hammer(scene, angle, up)
     -- It's part of the picture, so it stays when effects are off.
-    Put(scene, "hammer", "hammer", 5, GRIP[1], GRIP[2], 1, angle, nil, nil, nil, scene.keep)
+    Put(scene, "hammer", "hammer", 5, GRIP[1], GRIP[2] - up, 1, angle, nil, nil, nil, scene.keep)
 end
 
 Scene.Themes.forge = {
-    rest = function(scene) hammer(scene, 0) end,
+    rest = function(scene) hammer(scene, 0, 0) end,
     draw = function(scene, t, fill, e, left)
         -- Bellows: a breath of air on a click, and the heat builds behind it.
         local puff = exp(-1.5 * scene.since) * smooth(scene.since * 9)
@@ -218,9 +221,8 @@ Scene.Themes.forge = {
         end
         local lift = smooth((t - (scene.opened or t)) / 1.4)
         scene.opened = scene.opened or t
-        local held = HELD + 1.3 * sin(t * 1.1) + 34 * raise + (scene.droop or 0)
-        scene.droop = nil
-        hammer(scene, lift * (held + (HIT - held) * max(0, swing) - 14 * min(0, swing)))
+        local held = HELD + 1.3 * sin(t * 1.1) + 34 * raise
+        hammer(scene, lift * (held * (1 - max(0, swing)) - 14 * min(0, swing)), WORK * lift)
         if scene.made then return end
         local fade = smooth(scene.level * 30)
         -- A blow squashes it a little.
@@ -273,13 +275,15 @@ Scene.Themes.forge = {
                 end
             end
         end,
-        -- A spoon, and not a good one.  The hammer hangs its head.
-        spoon = function(scene, e)
+        -- An axe that spins up into the air and comes down in the anvil.
+        axe = function(scene, e)
             local f, heat, alpha = forge(scene, e)
             if f < 0 then return end
-            scene.droop = -50 * window(f, 2.6, 7, 0.9, 1)
-            local wobble = exp(-0.7 * f) * sin(f * 11)
-            made(scene, "spoon", BLOCK[1], BLOCK[2] - 18 * window(f, 0, 0.7, 0.3), 5, alpha, heat, 5 * wobble, 1, 1 + 0.5 * wobble)
+            local go = min(1, max(0, (f - 1.3) / 1.1))
+            local stuck = f - 2.4
+            local quiver = stuck > 0 and 7 * exp(-3.2 * stuck) * sin(stuck * 34) or 0
+            made(scene, "axe", BLOCK[1] + 8 * go - 16 * sin(pi * go), BLOCK[2] - 10 - 8 * go - 46 * sin(pi * go), 4, alpha, heat, -90 - 385 * go + quiver, 1, 1, BLOCK[2] - 1)
+            sparks(scene, "land", stuck, BLOCK[1], BLOCK[2] - 2, 9, 0.8)
         end,
     },
 }
@@ -397,6 +401,193 @@ Scene.Themes.crypt = {
                 local ex, ey = 6.6 * index, 3
                 Glow(scene, "eye" .. index, 3, x + ex * c - ey * s, y + ex * s + ey * c, 11, 11,
                     0.75 * out * smooth((e - 1.6) / 0.5) * (0.85 + 0.15 * sin(e * 9)), 0.35, 1, 0.5)
+            end
+        end,
+    },
+}
+
+---------------------------------------------------------------- Winter Veil
+
+local DRIFT = { 104, 584 }            -- the middle of the drift, along its foot
+local DEEP = 25                       -- how tall it is once it's built up
+local TREE = { 41, 447 }              -- where the star sits
+-- The baubles in the order they light, then points along the branches.
+local BAUBLES = { { 48, 487.5, 1, 0.35, 0.25 }, { 23.6, 515.5, 1, 0.75, 0.3 }, { 64.4, 540, 1, 0.35, 0.25 } }
+local TIPS = {
+    { 31, 457 }, { 55, 467 }, { 21, 474 }, { 43, 468 }, { 13, 493 }, { 66, 499 }, { 34, 499 },
+    { 50, 503 }, { 71, 524 }, { 46, 521 }, { 14, 531 }, { 54, 535 }, { 22, 538 },
+}
+
+-- Snow kicked up, `s` seconds ago.
+local function poof(scene, id, s, x, y, count, reach)
+    if s < 0 or s > 1.1 then return end
+    for index = 1, count do
+        local luck, other = scatter(index, 3), scatter(index, 8)
+        local across, up = (luck - 0.5) * 80 * reach, (18 + 40 * other) * reach
+        local size = (5 + 5 * luck) * (1 + 0.8 * s)
+        Glow(scene, id .. index, 6, x + across * s, y - up * s + 55 * s * s, size, size, 0.6 * (1 - s / 1.1), 0.72, 0.82, 0.95)
+    end
+end
+
+-- Where a point `up` units above the foot goes as something leans from its foot.
+local function lean(x, y, up, angle)
+    local turn = angle * pi / 180
+    return x + up * sin(turn), y - up * cos(turn)
+end
+
+Scene.Themes.winterveil = {
+    draw = function(scene, t, fill, e, left)
+        -- Snow falls the whole time, heavier as the drift builds up.
+        for index = 1, 26 do
+            local luck, other = scatter(index, 1), scatter(index, 2)
+            local at = t / (9 + 6 * luck) + other
+            local round = floor(at)
+            at = at - round
+            local much = smooth(8 + 18 * fill + 6 * scene.stir - index + 1)
+            local x = 14 + 186 * scatter(index, round % 50 + 10) + 7 * sin(t * (0.5 + 0.5 * other) + index * 2)
+            local land = 560 + 28 * scatter(index, round % 50 + 70)
+            local size = 3 + 2.6 * luck
+            Glow(scene, "flake" .. index, 6, x, Life.TOP + 4 + (land - Life.TOP - 4) * at, size, size,
+                much * (0.45 + 0.4 * luck) * smooth(at * 7) * smooth((1 - at) * 12), 0.8, 0.88, 1)
+        end
+        local deep = fill * left * (1 - (scene.dug or 0))
+        scene.dug = nil
+        -- A click lobs a snowball onto it.
+        local s = scene.since
+        local top = DRIFT[2] - DEEP * deep
+        local x = DRIFT[1] + 34 * (scatter(floor(scene.clicked * 7) % 97, 4) - 0.5)
+        if e == 0 and s < 0.5 then
+            Put(scene, "ball", "ball", 5, x - 30 * (1 - 2 * s), top - 90 + 360 * s * s, smooth(s * 12), 300 * s)
+        end
+        if e == 0 then poof(scene, "plop", s - 0.5, x, top + 2, 6, 0.6) end
+        local thud = (e == 0 and s >= 0.5) and 0.12 * exp(-5 * (s - 0.5)) * cos((s - 0.5) * 16) or 0
+        Put(scene, "drift", "drift", 4, DRIFT[1], DRIFT[2], smooth(deep * 6), 0, 0.5 + 0.5 * deep, max(0.01, deep * (1 - thud)))
+    end,
+    endings = {
+        -- A snowman builds himself, and tips his hat.
+        snowman = function(scene, e, t)
+            local up = smooth((e - 0.4) / 1.5)
+            local gone = smooth((e - 8.2) / 1.4)
+            scene.dug = 0.45 * up
+            local x, y = DRIFT[1], DRIFT[2] - 3 + 58 * (1 - up) + 86 * gone
+            local low = DRIFT[2] - 2
+            local dance = window(e, 4.6, 8.1, 0.5)
+            local angle = 5 * dance * sin((e - 4.6) * 4.2)
+            local bump = e > 2.5 and 0.07 * exp(-5 * (e - 2.5)) * cos((e - 2.5) * 18) or 0
+            Put(scene, "body", "body", 1, x, y, 1, angle, 1 + bump, 1 - bump, low)
+            local drop = max(0, min(1, (e - 1.9) / 0.6))
+            local nx, ny = lean(x, y, 43 * (1 - bump), angle)
+            local nod = angle * 1.5 + 3 * sin(t * 1.3)
+            Put(scene, "head", "head", 2, nx, ny - 85 * (1 - drop * drop), smooth((e - 1.9) * 7), nod, nil, nil, low)
+            local float = max(0, min(1, (e - 2.9) / 1.3))
+            local tip = window(e, 5.6, 7.3, 0.35)
+            local hx, hy = lean(nx, ny, 20, nod)
+            Put(scene, "hat", "hat", 3, hx + 14 * (1 - float) * sin(e * 5) + 9 * tip, hy - 75 * (1 - float) - 9 * tip,
+                smooth((e - 2.9) * 5), nod + 14 * (1 - float) * cos(e * 5) + 14 * tip, nil, nil, low)
+            poof(scene, "puff", e - 0.5, x, DRIFT[2] - 20, 8, 1)
+            poof(scene, "land", e - 2.5, x, ny, 6, 0.6)
+        end,
+        -- A parcel lands, and what's inside wants a look round.
+        parcel = function(scene, e, t)
+            local fall = max(0, min(1, (e - 0.3) / 0.7))
+            local fade = 1 - smooth((e - 8.6) / 1)
+            scene.dug = 0.5 * smooth((e - 0.9) * 5)
+            local x, y = DRIFT[1], DRIFT[2] - 8 - 130 * (1 - fall * fall)
+            local shake = window(e, 1.5, 2.4, 0.15) * 4 * sin(e * 38)
+            Put(scene, "box", "box", 1, x, y, fade * smooth((e - 0.3) * 6), shake)
+            local out = window(e, 2.8, 6.6, 0.6, 0.45)
+            if out > 0 then
+                local look = window(e, 3.6, 6.2, 0.3) * sin((e - 3.6) * 2.4)
+                local rim = y - 24.6
+                Put(scene, "robot", "robot", 2, x + 2.5 * look, rim + 27 - 21 * out, 1, 9 * look, nil, nil, rim)
+                local ex, ey = lean(x + 2.5 * look, rim + 27 - 21 * out, 16, 9 * look)
+                if ey < rim then
+                    Glow(scene, "eye", 3, ex, ey, 24, 24, 0.75 * out * (0.8 + 0.2 * sin(t * 7)), 1, 0.7, 0.3)
+                end
+            end
+            -- The lid hops off to one side and back on again.
+            local off = max(0, min(1, (e - 2.4) / 0.6)) - max(0, min(1, (e - 6.7) / 0.6))
+            local nudge = e > 7.3 and 1.5 * exp(-6 * (e - 7.3)) * sin((e - 7.3) * 30) or 0
+            Put(scene, "lid", "lid", 3, x - 31 * off, y - 18.5 + 19 * off - 34 * sin(pi * off), fade * smooth((e - 0.3) * 6), shake - 62 * off + nudge)
+            poof(scene, "land", e - 1, x, DRIFT[2] - 12, 9, 1)
+            poof(scene, "pop", e - 2.4, x, y - 26, 6, 0.8)
+        end,
+        -- Greatfather Winter's sleigh goes over, and again far off.
+        sleigh = function(scene, e)
+            local function pass(id, f, from, to, y, rise, size, level)
+                if f <= 0 or f >= 1 then return end
+                local x = from + (to - from) * f
+                local way = size < 0 and -1 or 1
+                local high = y - rise * sin(pi * f * 0.8) + 2 * sin(e * 5) * math.abs(size)
+                local angle = -way * (5 * cos(pi * f * 0.8) + 1)
+                Put(scene, id, "sleigh", level, x, high, 1, angle, size, math.abs(size))
+                Glow(scene, id .. "light", level + 1, x - 32 * size, high + 2 * math.abs(size), 34 * math.abs(size), 34 * math.abs(size), 0.8, 1, 0.7, 0.3)
+                for index = 1, 12 do
+                    -- Sparkles hang where it's been.
+                    local ago = 0.05 + 0.09 * index
+                    local g = f - ago * 0.28
+                    if g > 0 then
+                        local sx = from + (to - from) * g - 62 * size
+                        local sy = y - rise * sin(pi * g * 0.8) + (12 + 10 * scatter(index, 6)) * math.abs(size) + 16 * ago
+                        local s = (3 + 3 * scatter(index, 9)) * (0.5 + 0.5 * math.abs(size))
+                        Glow(scene, id .. index, level, sx, sy, s, s, (1 - index / 13) * (0.6 + 0.4 * sin(e * 14 + index * 2)), 1, 0.85, 0.5)
+                    end
+                end
+            end
+            pass("near", (e - 0.4) / 4.2, -75, 330, 478, 38, 1, 5)
+            pass("far", (e - 5) / 3.8, 235, -50, 428, 18, -0.36, -1)
+        end,
+        -- A robin drops in to see what's under the snow.
+        robin = function(scene, e)
+            local x, y = DRIFT[1] - 2, DRIFT[2] - DEEP + 1
+            if e < 2.2 then
+                local f = max(0, min(1, (e - 0.5) / 1.7))
+                local glide = smooth(f)
+                if f > 0 and f < 1 then
+                    bird(scene, "bird", "up", "down", -20 + (x + 20) * glide, 440 + (y - 11 - 440) * f * f * (3 - 2 * f) - 6 * sin(pi * f), 14 * (1 - f) - 8 * f, 1, e * 4.6, 1)
+                end
+            elseif e < 6.8 then
+                local s = e - 2.2
+                local down = false
+                for index, when in ipairs({ 0.9, 1.35, 2.9, 3.25, 3.6 }) do
+                    if s > when and s < when + 0.2 then down = true end
+                    poof(scene, "peck" .. index, s - when - 0.1, x + 11 + (index > 2 and 9 or 0), y, 4, 0.45)
+                end
+                local hop = max(0, min(1, (s - 2.1) / 0.4))
+                Put(scene, down and "peck" or "stand", down and "peck" or "stand", 5, x + 9 * hop, y + 2 * hop - 6 * sin(pi * hop) + 1.5 * exp(-6 * s) * sin(s * 20), 1, 0)
+            else
+                local f = (e - 6.8) / 1.7
+                if f < 1 then
+                    bird(scene, "bird", "up", "down", x + 9 + 130 * f * (0.4 + 0.6 * f), y - 11 - 95 * f, -24 + 8 * f, 1, e * 4.8, 1)
+                end
+                poof(scene, "off", e - 6.8, x + 8, y, 6, 0.7)
+            end
+        end,
+        -- A star settles on the tree and the baubles light up.
+        star = function(scene, e, t)
+            local f = max(0, min(1, (e - 0.4) / 1.9))
+            local fade = 1 - smooth((e - 8.4) / 1.3)
+            local x = TREE[1] + 62 * (1 - f) + 12 * sin(f * 9) * (1 - f)
+            local y = TREE[2] - 34 * (1 - f) - 8 * sin(pi * f)
+            local on = smooth((e - 2.3) * 3)
+            Glow(scene, "starlight", 4, x, y - 11, 60 + 45 * on, 60 + 45 * on, fade * smooth(f * 6) * (0.45 + 0.35 * on + 0.08 * sin(t * 3)), 1, 0.78, 0.4)
+            Put(scene, "star", "star", 5, x, y, fade * smooth(f * 6), 22 * (1 - f) * cos(f * 9))
+            if f < 1 then
+                for index = 1, 7 do
+                    local g = f - 0.035 * index
+                    if g > 0 then
+                        Glow(scene, "trail" .. index, 4, TREE[1] + 62 * (1 - g) + 12 * sin(g * 9) * (1 - g), TREE[2] - 42 * (1 - g) - 8 * sin(pi * g) + 5 * index * 0.6,
+                            6, 6, 0.8 * (1 - index / 8), 1, 0.85, 0.5)
+                    end
+                end
+            end
+            for index, b in ipairs(BAUBLES) do
+                local lit = smooth((e - 2.4 - 0.45 * index) * 4) * fade
+                Glow(scene, "bauble" .. index, 4, b[1], b[2], 42, 42, lit * (0.8 + 0.15 * sin(t * 2.6 + index * 2)), b[3], b[4], b[5])
+            end
+            for index, p in ipairs(TIPS) do
+                local lit = smooth((e - 4 - 0.12 * index) * 4) * fade
+                Glow(scene, "tip" .. index, 4, p[1], p[2], 12, 12, lit * (0.6 + 0.4 * sin(t * 3.4 + index * 2.3)), 1, 0.82, 0.5)
             end
         end,
     },

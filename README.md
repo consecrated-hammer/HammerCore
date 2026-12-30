@@ -403,7 +403,13 @@ addon's `default`. A pick is for every character, is saved as
 `hammerCore.skin` and shows straight away. Random, also on the list, draws a
 different painted theme each time settings opens, never Plain and never the
 same one twice running. Addons that don't opt in look the
-same as before and don't ship the art, which adds about 17 MB on disk.
+same as before and don't ship the art, which adds about 21 MB on disk.
+
+A holiday can bring its own theme. `Skin.SEASONS` lists them with their first
+and last days, by the realm's calendar: Winter Veil runs from 15 December to
+2 January. It takes over the next time settings opens and never touches the
+player's pick, so that's back by itself afterwards. Picking another theme sets
+the holiday aside until next year, and **Seasonal themes** turns them all off.
 
 - `T.Surface` paints panels, fields and buttons by background role. Pass
   `"flat"` for anything on the game screen itself, such as a floating button.
@@ -423,7 +429,7 @@ same as before and don't ship the art, which adds about 17 MB on disk.
   It runs only while the window is open, and **Theme effects** turns it off.
 - `src/SkinScene.lua` runs what builds up at the foot of the menu: the timing,
   clicking and shuffling every theme shares, and drawing for the painted scenes.
-- `src/SkinScenes.lua` has the Moonwell, Forge and Crypt scenes. Add a function
+- `src/SkinScenes.lua` has the Moonwell, Forge, Crypt and Winter Veil scenes. Add a function
   to a theme's `endings` and it joins the rotation. Their sprites are `scene` in
   `LIFE` in `tools/build_skins.py`.
 - `src/SkinHeap.lua` is Ivy's falling leaves: they hang, drop, pile up and get

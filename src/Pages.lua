@@ -68,6 +68,9 @@ Pages.visibility.build = function(panel, y)
         _, y = UI.Check(panel, "Theme effects",
             "Flickering candles, glowing embers and other small movements in the painted themes.", y,
             HC.Skin.Life.On, HC.Skin.Life.SetOn)
+        _, y = UI.Check(panel, "Seasonal themes",
+            "Switch to a holiday's own theme while it's on, then back to yours. Winter Veil runs from 15 December to 2 January.", y,
+            HC.Skin.SeasonalOn, HC.Skin.SetSeasonal)
     end
     if HC.spec.previewDock then
         _, y = UI.Check(panel, "Snap preview to settings",

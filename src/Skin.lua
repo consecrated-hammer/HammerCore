@@ -30,6 +30,12 @@ Skin.RACES = {
 }
 -- A different painted theme each time settings opens.
 Skin.RANDOM = "random"
+-- Holiday themes: first and last day, by the realm's calendar.  Each takes over
+-- while its holiday is on.  What the player picked is never touched, so it's
+-- back by itself afterwards.
+Skin.SEASONS = {
+    { key = "winterveil", from = { 12, 15 }, to = { 1, 2 } },
+}
 -- The window the art was laid out for, and how much bigger a painted window
 -- is than a plain one, so the pages inside keep the same space.
 Skin.WIDTH, Skin.HEIGHT, Skin.HEADER, Skin.RAIL = 1016, 736, 128, 214
@@ -62,10 +68,49 @@ function Skin.MatchesRace()
     return WOW_PROJECT_ID ~= nil and WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE
 end
 
+-- Which holiday that date falls in, and a name for this year's one.
+function Skin.SeasonOn(year, month, day)
+    local today = month * 100 + day
+    for _, season in ipairs(Skin.SEASONS) do
+        local first, last = season.from[1] * 100 + season.from[2], season.to[1] * 100 + season.to[2]
+        local wraps = last < first
+        local on = today >= first and today <= last
+        if wraps then on = today >= first or today <= last end
+        if on and HC.SkinArt[season.key] then
+            -- January's days belong to the holiday that began in December.
+            return season.key, season.key .. (wraps and today <= last and year - 1 or year)
+        end
+    end
+end
+
+-- The holiday that's on.  Looked up once and kept until settings next opens, so
+-- midnight can't leave two windows in different themes.
+function Skin.Season()
+    if not Skin.today then
+        local ask = C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime
+        local now = ask and ask()
+        -- The calendar can be blank while the game is still loading.
+        if not (now and now.year and now.year > 2000 and now.month and now.monthDay) then return end
+        Skin.today = { Skin.SeasonOn(now.year, now.month, now.monthDay) }
+    end
+    return Skin.today[1], Skin.today[2]
+end
+
+-- The holiday theme in use, if there is one.  Picking another theme during the
+-- holiday sets it aside until next year.
+function Skin.Seasonal()
+    local key, id = Skin.Season()
+    local state = HC.State and HC.State()
+    if key and state and state.seasonal ~= false and state.seasonSkipped ~= id then return key end
+end
+
 -- What the Theme dropdown lists.
 function Skin.Choices()
-    if not Skin.MatchesRace() then return { Skin.RANDOM, unpack(Skin.ORDER) } end
-    return { Skin.MATCH, Skin.RANDOM, unpack(Skin.ORDER) }
+    local choices = { Skin.RANDOM, unpack(Skin.ORDER) }
+    if Skin.MatchesRace() then table.insert(choices, 1, Skin.MATCH) end
+    local season = Skin.Season()
+    if season then table.insert(choices, 1, season) end
+    return choices
 end
 
 local function default()
@@ -80,6 +125,11 @@ function Skin.Picked()
     local key = state and state.skin
     if key and exists(key) then return key end
     return Skin.MatchesRace() and Skin.MATCH or default()
+end
+
+-- What the dropdown shows.
+function Skin.Using()
+    return Skin.Seasonal() or Skin.Picked()
 end
 
 local function forRace()
@@ -101,7 +151,7 @@ end
 -- The theme that comes to.
 function Skin.Chosen()
     if not Skin.Offered() then return Skin.PLAIN end
-    local key = Skin.Picked()
+    local key = Skin.Using()
     if key == Skin.RANDOM then return Skin.rolled or roll() end
     return key == Skin.MATCH and forRace() or key
 end
@@ -116,34 +166,62 @@ function Skin.Key()
     return Skin.latched or Skin.Chosen()
 end
 
-function Skin.Choose(key)
+-- Makes a change to what's saved, then shows the theme that comes to.  Puts it
+-- all back if that can't be built.
+local function change(fn)
     local state, from = HC.State(), Skin.Key()
-    local before, rolled = state.skin, Skin.rolled
+    local skin, seasonal, skipped, rolled = state.skin, state.seasonal, state.seasonSkipped, Skin.rolled
     -- Latched first, so the open window's theme holds until the swap.
     Skin.latched = from
-    state.skin = key ~= Skin.MATCH and key or nil
-    if key == Skin.RANDOM then roll(from) end
-    local ok, err = Skin.Swap.To(Skin.Chosen())
+    fn(state, from)
+    local key = Skin.Chosen()
+    local ok, err = Skin.Swap.To(key)
     if not ok then
-        state.skin, Skin.rolled = before, rolled
+        state.skin, state.seasonal, state.seasonSkipped, Skin.rolled = skin, seasonal, skipped, rolled
         HC.Print(Skin.Label(key) .. " could not be built: " .. tostring(err))
     end
     return ok
 end
 
--- Settings is about to open. On Random that means another theme, except the
--- first time, when there's nothing to change from, or while a question or a
--- copy box is up, since changing would close it unanswered.
+function Skin.Choose(key)
+    return change(function(state, from)
+        local season, id = Skin.Season()
+        if key == season then
+            state.seasonal, state.seasonSkipped = nil, nil
+            return
+        end
+        if season then state.seasonSkipped = id end
+        state.skin = key ~= Skin.MATCH and key or nil
+        if key == Skin.RANDOM then roll(from) end
+    end)
+end
+
+function Skin.SeasonalOn()
+    return HC.State().seasonal ~= false
+end
+
+function Skin.SetSeasonal(on)
+    return change(function(state)
+        if on then state.seasonal, state.seasonSkipped = nil, nil else state.seasonal = false end
+    end)
+end
+
+-- Settings is about to open. On Random that means another theme, and a holiday
+-- may have started or ended.  Not the first time, when there's nothing to
+-- change from, or while a question or a copy box is up, since changing would
+-- close it unanswered.
 function Skin.Opening()
-    if not Skin.Offered() or Skin.Picked() ~= Skin.RANDOM then return end
+    if not Skin.Offered() then return end
     local settings, copy = HC.Settings, HC.Copy and HC.Copy.frame
     if not settings.window or settings:IsShown() then return end
     if HC.Dialog:IsShown() or (copy and copy:IsShown()) then return end
-    local from = Skin.Key()
-    local key = roll(from)
+    local from, rolled = Skin.Key(), Skin.rolled
+    Skin.latched, Skin.today = from, nil
+    if Skin.Using() == Skin.RANDOM then roll(from) end
+    local key = Skin.Chosen()
     local ok, err = Skin.Swap.To(key)
     if not ok then
-        Skin.rolled = from
+        Skin.rolled = rolled
         HC.Print(Skin.Label(key) .. " could not be built: " .. tostring(err))
     end
 end

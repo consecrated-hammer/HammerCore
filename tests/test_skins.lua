@@ -78,6 +78,9 @@ do
     end
     local plain = gaps("plain")
     for _, key in ipairs(addon({}, OFFER).Skin.ORDER) do equal(gaps(key), plain, key .. " keeps the controls in place") end
+    for _, season in ipairs(addon({}, OFFER).Skin.SEASONS) do
+        equal(gaps(season.key), plain, season.key .. " keeps the controls in place")
+    end
 end
 
 -- The default applies until the player picks, and covers a theme that's gone.

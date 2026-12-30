@@ -170,7 +170,7 @@ local function catchUp(settings)
     settings:RefreshFooter()
     settings:RefreshSearch()
     settings.reloadButton:SetShown(settings.reloadReason ~= nil)
-    if settings.themeSelect then settings.themeSelect:SetText(HC.Skin.Label(HC.Skin.Picked())) end
+    if settings.themeSelect then settings.themeSelect:SetText(HC.Skin.Label(HC.Skin.Using())) end
     for _, page in pairs(settings.pages) do restore(page) end
     -- Search reads pages that aren't showing, so they all need it.
     for _, page in pairs(settings.pages) do
