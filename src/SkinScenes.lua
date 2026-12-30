@@ -133,7 +133,7 @@ Scene.Themes.moonwell = {
 ---------------------------------------------------------------- Forge
 
 local GRIP = { 180, 493.5 }           -- the end of the hammer's handle, as it lies on the anvil
-local WORK = 13                       -- how much higher that is while it's at work
+local TALL = 16.5                     -- how thick the ingot is, so a blow lands on top of it
 local BLOCK = { 100, 510 }            -- where the metal sits on the anvil
 local HELD = 29                       -- how far the hammer's raised: at 0 it lands flat
 local COALS = { { 55, 566 }, { 153, 562 }, { 131, 586 } }
@@ -146,12 +146,14 @@ local function hot(texture, heat)
 end
 
 -- How far through a blow the hammer is, from `s` seconds before it lands: 0 held,
--- 1 on the metal, and below 0 drawn back.
+-- 1 on the metal, and below 0 drawn back.  It rests a moment where it lands, so
+-- the hit is seen.  Blows close together are added up.
 local function blow(s)
     if s < -0.42 or s > 0.6 then return 0 end
     if s < -0.14 then return -0.5 * smooth((s + 0.42) / 0.28) end
     if s < 0 then return -0.5 + 1.5 * ((s + 0.14) / 0.14) ^ 2 end
-    return exp(-5 * s) * (1 - smooth((s - 0.3) / 0.3))
+    if s < 0.08 then return 1 end
+    return exp(-6 * (s - 0.08)) * (1 - smooth((s - 0.3) / 0.3))
 end
 
 local function sparks(scene, id, s, x, y, count, reach)
@@ -170,9 +172,9 @@ local BLOWS = { 0.75, 1.35, 1.95 }
 local MADE = BLOWS[#BLOWS]
 local function forge(scene, e)
     local swing = 0
+    scene.hits = 0
     for index, when in ipairs(BLOWS) do
-        local at = blow(e - when)
-        if at ~= 0 then swing = at end
+        swing = swing + blow(e - when)
         if e >= when then scene.hits = index end
         sparks(scene, "spark" .. index, e - when, BLOCK[1], BLOCK[2] - 12, 9, 0.8 + 0.2 * index)
     end
@@ -217,16 +219,21 @@ Scene.Themes.forge = {
             local s = t - (round + 0.6) * 4.4
             if scene.since < 1.2 then s = scene.since - 0.45 else scene.hits = round end
             swing = blow(s)
-            sparks(scene, "tap", s, BLOCK[1] - 4, BLOCK[2] - 12, 5, 0.65)
+            if scene.lifted then sparks(scene, "tap", s, BLOCK[1] - 4, BLOCK[2] - 12, 5, 0.65) end
         end
-        local lift = smooth((t - (scene.opened or t)) / 1.4)
-        scene.opened = scene.opened or t
-        local held = HELD + 1.3 * sin(t * 1.1) + 34 * raise
-        hammer(scene, lift * (held * (1 - max(0, swing)) - 14 * min(0, swing)), WORK * lift)
-        if scene.made then return end
-        local fade = smooth(scene.level * 30)
-        -- A blow squashes it a little.
+        -- The hammer starts out lying on the anvil.  It's up before the ingot
+        -- appears or a blow can fall, or it would pass in front.
+        scene.opened = scene.opened or (scene.level > 0.03 and t - 9 or t)
+        local lift = smooth((t - scene.opened) / 0.9)
+        local ready = smooth((t - scene.opened - 0.9) / 0.4)
+        scene.lifted = ready == 1
+        swing = swing * ready
+        -- A blow squashes the ingot a little, and the hammer follows it down.
         local squash = 0.1 * max(0, swing) ^ 3 + (e > 0 and 0.06 * (scene.hits or 0) or 0)
+        local held = HELD + 1.3 * sin(t * 1.1) + 34 * raise
+        hammer(scene, lift * (held * (1 - max(0, swing)) - 14 * min(0, swing)), TALL * (1 - squash) * lift)
+        if scene.made then return end
+        local fade = smooth(scene.level * 30) * ready
         local heat = fill
         Put(scene, "bar", "bar", 1, BLOCK[1], BLOCK[2], fade, 0, 1 + squash * 0.6, 1 - squash)
         hot(Put(scene, "barhot", "barhot", 2, BLOCK[1], BLOCK[2], fade * (0.08 + 0.92 * smooth(heat * 1.25)), 0, 1 + squash * 0.6, 1 - squash), heat)
