@@ -6,7 +6,9 @@
     <Script file="SkinArt.lua"/>
     <Script file="Skin.lua"/>
     <Script file="SkinLife.lua"/>
+    <Script file="SkinScene.lua"/>
     <Script file="SkinHeap.lua"/>
+    <Script file="SkinScenes.lua"/>
     <Script file="IconStyle.lua"/>
     <Script file="Masque.lua"/>
     <Script file="Widgets.lua"/>

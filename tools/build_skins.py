@@ -73,6 +73,8 @@ TUCK = 14   # units a post carries on up behind the header frame
 #        from there, in units. vines: where stems hang from. floor: the hollow they settle in,
 #        left to right. fox: its two pictures in the sheet, where it stands, width, height.
 #        caps: each toadstool's middle, foot, width, height and picture.
+# scene: what builds up at the foot of the menu (src/SkinScenes.lua). theme: whose. sprites: each
+#        one's left, top, right and bottom in the sheet, the point it's placed by, pixels a unit.
 # motes: x, y and width they start from, how far they rise, seconds, how many, size, strength, colour.
 LIFE = {
     "ivy": dict(glows=[("Header", "breath", 48, 12, 92, 56, .5), ("Rail", "breath", 37, 562, 60, 64, .6),
@@ -109,14 +111,32 @@ LIFE = {
                          ("Rail", "coal", 131, 586, 64, 28, .8), ("Edge", "coal", 44, 574, 28, 34, .7),
                          ("Header", "coal", 82, 104, 74, 44, .9)],
                   bends=[("Header", "leaf", 59, 2, 104, 42, 78, 33, 1.5, .6)],
-                  motes=(44, 582, 118, 85, 4.5, 7, 3.5, 1, (255, 140, 50))),
+                  motes=(44, 582, 118, 85, 4.5, 7, 3.5, 1, (255, 140, 50)),
+                 scene=dict(theme="forge", sprites=dict(
+                     hammer=(53, 133, 312, 232, 309.4, 213.0, 2.2734), sword=(389, 67, 517, 109, 453.0, 88.0, 2.0),
+                     swordhot=(565, 67, 693, 109, 629.0, 88.0, 2.0), shoe=(740, 21, 816, 102, 778.0, 102.0, 2.0),
+                     shoehot=(862, 21, 938, 102, 900.0, 102.0, 2.0), tankard=(739, 145, 819, 222, 779.0, 222.0, 2.0),
+                     tankardhot=(863, 145, 943, 222, 903.0, 222.0, 2.0), spoon=(374, 207, 490, 231, 432.0, 231.0, 2.0),
+                     spoonhot=(508, 207, 624, 231, 566.0, 231.0, 2.0), crown=(645, 263, 713, 300, 679.0, 300.0, 2.0),
+                     crownhot=(737, 263, 805, 300, 771.0, 300.0, 2.0), halo=(820, 247, 884, 311, 852.0, 279.0, 6.4),
+                     bar=(890, 247, 998, 274, 944.0, 274.0, 2.0), barhot=(368, 265, 476, 292, 422.0, 292.0, 2.0)
+                 ))),
     "castle": dict(glows=[("Header", "flame", 42.5, 14, 76, 60, .42), ("Rail", "flame", 180, 564, 44, 52, .75),
                           ("Edge", "flame", 38.5, 574, 30, 40, .6)],
                    bends=[("Header", "flame", 34, 0, 52, 20.5, 42.5, 3, 2.2, 1.2), ("Rail", "flame", 175, 553, 185, 567.5, 180, 558, 1.1, .9),
                           ("Edge", "flame", 34, 565, 43, 575.5, 38.5, 569, 1, .8)]),
     "crypt": dict(glows=[("Header", "breath", 63, 18, 86, 44, .6), ("Rail", "flame", 187, 559, 40, 44, .9),
                          ("Rail", "flame", 172.5, 574, 36, 38, .9), ("Edge", "flame", 36.5, 580, 26, 34, .4)],
-                  bends=[("Rail", "flame", 181, 548, 193, 564.5, 186.7, 552.5, 1.3, 1), ("Rail", "flame", 166.5, 563, 178.5, 578, 172.5, 567.5, 1.2, .9)]),
+                  bends=[("Rail", "flame", 181, 548, 193, 564.5, 186.7, 552.5, 1.3, 1), ("Rail", "flame", 166.5, 563, 178.5, 578, 172.5, 567.5, 1.2, .9)],
+                 scene=dict(theme="crypt", sprites=dict(
+                     ghoul=(18, 28, 254, 163, 252.6, 96.7, 1.9), arm=(316, 21, 376, 160, 346.0, 160.0, 2.1),
+                     ghost=(440, 11, 514, 167, 477.0, 89.0, 1.9), mist=(537, 3, 737, 83, 637.0, 43.0, 2),
+                     front=(743, 3, 861, 137, 743.0, 3.0, 2.1), up=(884, 32, 972, 84, 926.1, 69.1, 2),
+                     skull=(557, 106, 628, 190, 592.5, 148.0, 2.1), flap=(882, 147, 969, 191, 925.3, 159.4, 2),
+                     mound=(654, 143, 806, 193, 730.0, 193.0, 2), jaw=(434, 195, 490, 238, 462.0, 216.5, 2.1),
+                     halo=(275, 184, 339, 248, 307.0, 216.0, 6.4), bone=(351, 209, 401, 220, 376.0, 214.5, 2.1),
+                     clod=(663, 98, 681, 115, 672.0, 106.5, 3)
+                 ))),
     "tusk": dict(glows=[("Rail", "coal", 105, 577, 72, 44, 1), ("Header", "breath", 46, 20, 92, 60, .4)],
                  motes=(90, 578, 32, 75, 5, 5, 3.5, .9, (255, 130, 50))),
     "moonwell": dict(glows=[("Rail", "breath", 111, 579, 84, 32, .9), ("Header", "breath", 60, 33, 58, 52, .4)],
@@ -126,7 +146,14 @@ LIFE = {
                              ("Rail", "wisp", 107, 514, -16, -16, 16, 16, 420, 128, 2.4, 0, .35),
                              ("Rail", "wisp", 107, 514, -25, -25, 25, 25, 90, 128, 2.45, 14, 0),
                              ("Rail", "wisp", 107, 514, -25, -25, 25, 25, 256, 128, 2.45, -23, 0)],
-                     motes=(30, 575, 150, 70, 10, 6, 4.5, .7, (170, 220, 235))),
+                     motes=(30, 575, 150, 70, 10, 6, 4.5, .7, (170, 220, 235)),
+                    scene=dict(theme="moonwell", sprites=dict(
+                        deer=(550, 75, 774, 181, 773.1, 126.2, 1.9), front=(815, 3, 958, 242, 815.0, 3.0, 2.1),
+                        owl=(17, 302, 196, 360, 113.1, 336.0, 1.9), down=(832, 278, 957, 349, 899.0, 300.6, 1.9),
+                        ring=(216, 259, 344, 387, 280.0, 323.0, 12.8), moon=(350, 259, 470, 379, 410.0, 319.0, 2.4),
+                        petal=(502, 286, 523, 305, 512.5, 295.5, 3), flower=(571, 276, 605, 307, 588.0, 291.5, 3.4),
+                        halo=(627, 259, 691, 323, 659.0, 291.0, 6.4)
+                    ))),
     "cog": dict(glows=[("Header", "breath", 53, 38, 84, 76, .45), ("Rail", "breath", 196, 552, 48, 62, .6),
                        ("Edge", "breath", 45, 545, 26, 44, .6)],
                 # Teeth: 36, 32 and 24, so each pair keeps in step.
@@ -556,11 +583,11 @@ def build(skin):
 
 def moving(skin, out):
     """The cut-out parts, drawn at the sheet's own size. Returns its width and height."""
-    if "moving" not in LIFE[skin]:
+    if not {"moving", "scene"} & LIFE[skin].keys():
         return None
     art = np.asarray(Image.open(MASTERS / f"{skin}-parts.webp").convert("RGBA")).astype(float)
     high, wide = art.shape[:2]
-    for name, kind, _, _, left, top, right, bottom, u, v, scale, amount, _ in LIFE[skin]["moving"]:
+    for name, kind, _, _, left, top, right, bottom, u, v, scale, amount, _ in LIFE[skin].get("moving", ()):
         # as far as the box reaches when turned: past the sheet would show
         most = np.radians(amount if kind == "swing" else 12 if kind == "rise" else 180)
         for angle in np.linspace(-most, most, 73):
@@ -634,6 +661,8 @@ def ratio(text, background): return (float(luminance(text)) + .05) / (background
 def table(value):
     if isinstance(value, dict):
         return "{ " + ", ".join(f"{k} = {table(v)}" for k, v in value.items()) + " }"
+    if isinstance(value, str):
+        return f'"{value}"'
     return "{ " + ", ".join(map(table, value)) + " }" if isinstance(value, (list, tuple)) else f"{value:g}"
 
 
@@ -656,6 +685,9 @@ def lua(results):
         lines += [f"        sheet = {{ {r['sheet'][0]}, {r['sheet'][1]} }},"] if r["sheet"] else []
         if "heap" in life:
             lines += ["        heap = {", *(f"            {k} = {table(v)}," for k, v in life["heap"].items()), "        },"]
+        if "scene" in life:
+            lines += ["        scene = {", f'            theme = "{life["scene"]["theme"]}",', "            sprites = {",
+                      *(f"                {k} = {table(v)}," for k, v in life["scene"]["sprites"].items()), "            },", "        },"]
         if "motes" in life:
             lines += [f"        motes = {{ {listed(life['motes'][:-1])}, {colour(life['motes'][-1])} }},"]
         lines += ["    },"]

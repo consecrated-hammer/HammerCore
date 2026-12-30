@@ -4,8 +4,8 @@ local Skin = HC.Skin
 
 -- Small movements in the painted themes: flames flicker and lean, coals glow,
 -- leaves sway, water ripples, gears turn, chimes swing and a few sparks drift
--- up.  A wisp wanders, and Ivy's leaves drop and pile up (SkinHeap.lua).  What moves and where comes from LIFE in
--- tools/build_skins.py.
+-- up.  A wisp wanders.  In four themes something also builds up at the foot of the
+-- menu (SkinScene.lua).  What moves and where comes from LIFE in tools/build_skins.py.
 --
 -- Most of it lies over the still art.  Gears, needles and hanging things are cut
 -- out of the art instead, so with this off they stay, at rest where they were painted.
@@ -141,18 +141,25 @@ function Life.Read(texture, x, y, scale, w, h, l, u, r, d, angle, shows)
         (x + r * c + u * s) / w, (y - r * s + u * c) / h, (x + r * c + d * s) / w, (y - r * s + d * c) / h)
 end
 
-local function turn(part, t)
+local function turn(part, t, dim)
     local angle, right, down, strength = TURN[part.kind](t, part)
     Life.Read(part.texture, part.u, part.v, part.scale, part.w, part.h, part.left, part.top, part.right, part.bottom, angle)
     if right then
         part.texture:SetPoint("TOPLEFT", part.frame, "TOPLEFT", part.atX + right, -(part.atY + down))
-        part.texture:SetAlpha(strength)
+        part.texture:SetAlpha(strength * (dim or 1))
     end
 end
 
 local function step(life, t)
-    for _, part in ipairs(life.parts) do turn(part, t) end
     if life.heap then Life.Heap.Step(life.heap, t) end
+    local dim
+    if life.scene then
+        Life.Scene.Step(life.scene, t)
+        -- The wisp makes way for whoever's visiting.
+        local e = life.scene.ended and t - life.scene.ended or 0
+        dim = 1 - 0.75 * smooth(e) * smooth((9.6 - e) / 1.2)
+    end
+    for _, part in ipairs(life.parts) do turn(part, t, dim) end
     for index, glow in ipairs(life.glows) do
         glow.texture:SetAlpha(math.max(0, math.min(1, glow.level(t, index) * glow.amount)))
     end
@@ -176,7 +183,10 @@ end
 local function show(life)
     local on = Life.On()
     for _, texture in ipairs(life.textures) do texture:SetShown(on) end
-    if not on then for _, part in ipairs(life.parts) do turn(part) end end
+    if not on then
+        for _, part in ipairs(life.parts) do turn(part) end
+        if life.scene then Life.Scene.Rest(life.scene) end
+    end
     life.driver:SetShown(on)
 end
 
@@ -256,6 +266,10 @@ function Life.Build(frames, art, width, tall)
     if art.heap then
         life.heap = Life.Heap.Build(art.heap, art.sheet, frames.Rail, PIECE.Rail.y, add)
         life.textures[#life.textures + 1] = life.heap.button
+    end
+    if art.scene then
+        life.scene = Life.Scene.Build(art.scene, art.sheet, frames.Rail, PIECE.Rail.y, add, piece)
+        life.textures[#life.textures + 1] = life.scene.button
     end
 
     local m = art.motes

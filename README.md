@@ -421,8 +421,13 @@ same as before and don't ship the art, which adds about 17 MB on disk.
 - `src/SkinLife.lua` adds the movement: glows, flames and leaves that bend, and
   drifting sparks. `LIFE` in `tools/build_skins.py` says what moves and where.
   It runs only while the window is open, and **Theme effects** turns it off.
+- `src/SkinScene.lua` runs what builds up at the foot of the menu: the timing,
+  clicking and shuffling every theme shares, and drawing for the painted scenes.
+- `src/SkinScenes.lua` has the Moonwell, Forge and Crypt scenes. Add a function
+  to a theme's `endings` and it joins the rotation. Their sprites are `scene` in
+  `LIFE` in `tools/build_skins.py`.
 - `src/SkinHeap.lua` is Ivy's falling leaves: they hang, drop, pile up and get
-  cleared. A click drops more leaves, or clears a big enough pile. Add another way to clear them to `CLEARING` and it joins the rotation.
+  cleared. Add another way to clear them to `CLEARING` and it joins the rotation.
 - The masters are in `art/skins`, made with OpenAI's image generator. Run
   `tools/build_skins.py` after changing one (it needs Pillow and NumPy). It
   writes `skins/` and `src/SkinArt.lua`, and fails if words would drop below
