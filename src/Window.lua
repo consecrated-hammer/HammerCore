@@ -469,15 +469,7 @@ function Settings:Create()
     scaleTrack:SetHeight(3)
     local scaleThumb = T.Icon(scale:CreateTexture(nil, "OVERLAY"), "Circle.tga", "accent")
     scaleThumb:SetSize(12, 12)
-    if skin then
-        T.Fill(scaleTrack, "field")
-        scaleTrack:SetHeight(4)
-        local groove = T.Fill(scale:CreateTexture(nil, "BACKGROUND", nil, -1), "menuEdge")
-        groove:SetPoint("TOPLEFT", scaleTrack, -1, 1)
-        groove:SetPoint("BOTTOMRIGHT", scaleTrack, 1, -1)
-        scaleThumb:SetVertexColor(1, 1, 1)
-        HC.Skin.Part(scaleThumb, "knob", 20)
-    end
+    if skin then HC.Skin.Slider(scale, scaleTrack, scaleThumb) end
     if scale.SetThumbTexture then scale:SetThumbTexture(scaleThumb) end
     local scaleLabel = UI.FontString(header, "GameFontHighlightSmall", "muted")
     scaleLabel:SetPoint("RIGHT", scale, "LEFT", -10, 0)

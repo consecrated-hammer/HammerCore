@@ -187,6 +187,30 @@ function UI.CheckButton(parent)
     return btn
 end
 
+-- A round-ended bar filling a switch's track, `inset` in from its edge.
+local function pill(track, level, inset)
+    local tall, parts = track:GetHeight() - 2 * inset, {}
+    for index, side in ipairs({ "LEFT", "RIGHT" }) do
+        local cap = T.Icon(track:CreateTexture(nil, "ARTWORK", nil, level), "Circle.tga")
+        cap:SetSize(tall / 2, tall)
+        cap:SetPoint(side, index == 1 and inset or -inset, 0)
+        if cap.SetTexCoord then cap:SetTexCoord((index - 1) / 2, index / 2, 0, 1) end
+        parts[index] = cap
+    end
+    local middle = track:CreateTexture(nil, "ARTWORK", nil, level)
+    middle:SetTexture("Interface\\Buttons\\WHITE8X8")
+    middle:SetPoint("TOPLEFT", parts[1], "TOPRIGHT")
+    middle:SetPoint("BOTTOMRIGHT", parts[2], "BOTTOMLEFT")
+    parts[3] = middle
+    return parts
+end
+
+local function tint(parts, role)
+    for _, part in ipairs(parts) do
+        if part.SetVertexColor then part:SetVertexColor(T.Unpack(role)) end
+    end
+end
+
 -- An on/off switch: a pill track with a round knob.  The button covers its
 -- whole cell, so clicking the label works too; .Text is that label.
 function UI.Switch(parent)
@@ -199,28 +223,17 @@ function UI.Switch(parent)
     track:SetSize(40, 20)
     track:SetPoint("RIGHT", -UI.CELL_INSET, 0)
     btn.Text:SetPoint("RIGHT", track, "LEFT", -12, 0)
-    local left = T.Icon(track:CreateTexture(nil, "ARTWORK"), "Circle.tga")
-    left:SetSize(10, 20)
-    left:SetPoint("LEFT")
-    if left.SetTexCoord then left:SetTexCoord(0, 0.5, 0, 1) end
-    local right = T.Icon(track:CreateTexture(nil, "ARTWORK"), "Circle.tga")
-    right:SetSize(10, 20)
-    right:SetPoint("RIGHT")
-    if right.SetTexCoord then right:SetTexCoord(0.5, 1, 0, 1) end
-    local middle = track:CreateTexture(nil, "ARTWORK")
-    middle:SetTexture("Interface\\Buttons\\WHITE8X8")
-    middle:SetPoint("TOPLEFT", left, "TOPRIGHT")
-    middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
+    local painted = T.Skin() ~= nil
+    -- A painted window gets a dark slot with a thin rim, so it shows on any board.
+    local rim = painted and pill(track, 1, 0) or nil
+    local slot = pill(track, 2, painted and 1 or 0)
     local knob = T.Icon(track:CreateTexture(nil, "OVERLAY"), "Circle.tga")
     knob:SetSize(14, 14)
-    local painted = T.Skin() ~= nil
     if painted then HC.Skin.Part(knob, "knob", 20) end
-    btn.track, btn.knob = track, knob
+    btn.track, btn.knob, btn.slot = track, knob, slot
     local function paint(self)
-        local role = self.checked and "accent" or "edge"
-        for _, part in ipairs({ left, right, middle }) do
-            if part.SetVertexColor then part:SetVertexColor(T.Unpack(role)) end
-        end
+        tint(slot, self.checked and "accent" or painted and "field" or "edge")
+        if rim then tint(rim, self.checked and "accent" or "menuEdge") end
         knob:ClearAllPoints()
         if self.checked then
             knob:SetPoint("RIGHT", track, "RIGHT", -3, 0)
@@ -229,10 +242,7 @@ function UI.Switch(parent)
             knob:SetPoint("LEFT", track, "LEFT", 3, 0)
             knob:SetVertexColor(T.Unpack("muted"))
         end
-        if painted then
-            local shade = self.checked and 1 or 0.62
-            knob:SetVertexColor(shade, shade, shade)
-        end
+        if painted then knob:SetVertexColor(1, 1, 1) end
         local enabled = self.enabled ~= false
         track:SetAlpha(enabled and 1 or 0.4)
         T.Text(self.Text, enabled and "text" or "muted")
@@ -669,6 +679,7 @@ function UI.Slider(panel, label, hint, y, minV, maxV, step, get, set, fmt, width
         fill:SetHeight(4)
         local thumb = T.Icon(s:CreateTexture(nil, "OVERLAY"), "Circle.tga", "accent")
         thumb:SetSize(14, 14)
+        if T.Skin() then HC.Skin.Slider(s, track, thumb) end
         if s.SetThumbTexture then s:SetThumbTexture(thumb) end
     end
 

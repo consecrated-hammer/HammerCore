@@ -404,6 +404,17 @@ function Skin.Part(texture, name, height)
     return texture
 end
 
+-- A slider's track and thumb: a dark groove with a thin rim, and the round knob.
+function Skin.Slider(slider, track, thumb)
+    T.Fill(track, "field")
+    track:SetHeight(4)
+    local rim = T.Fill(slider:CreateTexture(nil, "BACKGROUND", nil, -1), "menuEdge")
+    rim:SetPoint("TOPLEFT", track, -1, 1)
+    rim:SetPoint("BOTTOMRIGHT", track, 1, -1)
+    thumb:SetVertexColor(1, 1, 1)
+    Skin.Part(thumb, "knob", 20)
+end
+
 -- A scroll thumb: a short length of the window's bottom frame, stood upright.
 function Skin.Thumb(texture)
     texture:SetTexture(Skin.Media("Bar.blp"))
