@@ -233,6 +233,11 @@ do
     HC.Settings:Show()
     equal(pinned:GetHeight(), 120, "a pinned area is created")
     equal(pinned.hcRefresh == HC.Settings.pages.Panel.hcRefresh, true, "the pinned area shares the page refresh")
+    local scroll = HC.Settings.pages.Panel.bodies.Panel.scroll
+    local top = scroll.points[1][3] or scroll.points[1][5]
+    pinned.hcSetHeight(50)
+    equal(pinned:GetHeight(), 50, "it can be resized")
+    equal((scroll.points[1][3] or scroll.points[1][5]) - top, 70, "and the content moves up to meet it")
     wow.Click(resetButton)
     equal(resetClicked, nil, "the page reset waits for confirmation")
     equal(HC.Dialog.current.text, "Reset panel to defaults?", "confirmation names the reset scope")

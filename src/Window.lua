@@ -132,17 +132,23 @@ local function createBody(page, build, columns, top)
     content.hcRefreshAll = page.hcRefreshAll
     -- A fixed area above the scrolling content, for a live preview that must
     -- stay in view while the settings below it scroll.
+    -- pinned.hcSetHeight(height) resizes it later, and the content follows.
     content.hcCreatePinned = function(height, width)
-        height = math.max(1, height or 1)
-        scroll:ClearAllPoints()
-        scroll:SetPoint("TOPLEFT", 0, contentTop - height)
-        scroll:SetPoint("BOTTOMRIGHT", scrollRight, 8)
-        bar:ClearAllPoints()
-        bar:SetPoint("TOPRIGHT", body, "TOPRIGHT", -edge, contentTop - height)
-        bar:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -edge, 8)
         local pinned = CreateFrame("Frame", nil, body)
         pinned:SetPoint("TOPLEFT", body, "TOPLEFT", 0, contentTop)
-        pinned:SetSize(width or UI.CONTENT_WIDTH + UI.PAD * 2, height)
+        pinned:SetWidth(width or UI.CONTENT_WIDTH + UI.PAD * 2)
+        pinned.hcSetHeight = function(tall)
+            tall = math.max(1, tall or 1)
+            pinned:SetHeight(tall)
+            scroll:ClearAllPoints()
+            scroll:SetPoint("TOPLEFT", 0, contentTop - tall)
+            scroll:SetPoint("BOTTOMRIGHT", scrollRight, 8)
+            bar:ClearAllPoints()
+            bar:SetPoint("TOPRIGHT", body, "TOPRIGHT", -edge, contentTop - tall)
+            bar:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -edge, 8)
+            updateBar()
+        end
+        pinned.hcSetHeight(height)
         pinned.hcRefresh = page.hcRefresh
         pinned.hcRefreshAll = page.hcRefreshAll
         pinned.hcHeaderOwner = body
