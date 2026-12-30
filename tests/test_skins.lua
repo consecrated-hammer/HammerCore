@@ -372,9 +372,10 @@ do
         local c = part.texture.coords
         return math.deg(math.atan2(-(c[6] - c[2]) * part.h, (c[5] - c[1]) * part.w))
     end
+    local LOOSE = { drift = true, rise = true, fall = true }
     local function near(a, b) return math.abs((a - b + 180) % 360 - 180) < 0.01 end
     local kinds = {}
-    for _, key in ipairs({ "cog", "zephyr" }) do
+    for _, key in ipairs({ "cog", "zephyr", "ivy", "voodoo", "totem" }) do
         HC = addon({ hammerCore = { skin = key } }, OFFER)
         open(HC)
         local life = HC.Skin.Life.all[1]
@@ -395,18 +396,19 @@ do
         end
         for index, part in ipairs(life.parts) do
             kinds[part.kind] = true
-            local wide = part.kind == "needle" and 100 or part.kind == "swing" and part.a * 0.7 or 180
+            local wide = part.kind == "needle" and 100 or part.kind == "swing" and part.a * 0.7
+                or part.kind == "rise" and 8 or 180
             assert(range[index][2] - range[index][1] > wide, key .. " " .. part.kind .. " is easy to see")
         end
         HC.Skin.Life.SetOn(false)
         for _, part in ipairs(life.parts) do
-            equal(part.texture:IsShown(), part.kind ~= "drift", part.kind .. " stays only if it's part of the picture")
-            if part.kind ~= "drift" then
+            equal(part.texture:IsShown(), not LOOSE[part.kind], part.kind .. " stays only if it's part of the picture")
+            if not LOOSE[part.kind] then
                 assert(near(angle(part), part.kind == "needle" and part.a or 0), part.kind .. " goes back to rest")
             end
         end
     end
-    assert(kinds.gear and kinds.needle and kinds.swing and kinds.drift, "every kind was tried")
+    assert(kinds.gear and kinds.needle and kinds.swing and kinds.drift and kinds.rise and kinds.fall, "every kind was tried")
     wow.methods.SetTexCoord = real
     equal(#addon({}, OFFER).Skin.Life.all, 0, "nothing runs before the window is opened")
 end

@@ -104,7 +104,24 @@ local TURN = {
         return -60 + 250 * at + 38 * sin(at * 15), part.a * at + 7 * sin(at * 15 + 1),
             16 * sin(at * 9) + 9 * sin(at * 15), smooth(at * 7) * smooth((1 - at) * 7)
     end,
+    -- A puff of smoke. Two in a row are half a cycle apart, so one fades in as the other goes.
+    rise = function(t, part)
+        if not t then return 0, 0, 0, 0 end
+        local at = (t / part.b + part.index * 0.5) % 1
+        return 9 * sin(at * 5 + part.index), 4 * at * sin(t * 0.8 + part.index), -part.a * at, 0.8 * sin(pi * at)
+    end,
+    -- A leaf lets go and rocks its way down, then nothing for a while.
+    fall = function(t, part)
+        if not t then return 0, 0, 0, 0 end
+        local at = (t / part.b + 0.7) % 1 / 0.5
+        if at >= 1 then return 0, 0, 0, 0 end
+        return 55 * sin(at * 17) + 140 * at, -46 * at + 15 * sin(at * 17), part.a * at - 5 * cos(at * 34) + 5,
+            smooth(at * 9) * smooth((1 - at) * 6)
+    end,
 }
+
+-- These aren't part of the still picture, so they go when effects are off.
+local LOOSE = { drift = true, rise = true, fall = true }
 
 -- Turning the corners of what's read from the sheet turns the picture, and
 -- works whatever else is drawn from the same sheet.
@@ -212,10 +229,11 @@ function Life.Build(frames, art, width, tall)
 
     for index, p in ipairs(art.moving) do
         local on, layer, frame = PIECE[p[1]], LAYER[p[1]], frames[p[1]]
-        local part = { kind = p[2], x = p[3], left = p[5], top = p[6], right = p[7], bottom = p[8],
+        local part = { index = index, kind = p[2], x = p[3], left = p[5], top = p[6], right = p[7], bottom = p[8],
             u = p[9], v = p[10], scale = p[11], a = p[12], b = p[13], w = art.sheet[1], h = art.sheet[2], frame = frame }
-        -- In front of any light painted on the same spot.
-        part.texture = (part.kind == "drift" and add or piece)(frame, layer[3], layer[4] + 1, "Parts.blp")
+        -- In front of the frame and any light on the same spot, and later parts over earlier ones.
+        local level = 3 + floor((index - 1) * 5 / #art.moving)
+        part.texture = (LOOSE[part.kind] and add or piece)(frame, layer[3], level, "Parts.blp")
         part.atX, part.atY = on.x + p[3] + part.left, on.y + p[4] + part.top
         Skin.Place(part.texture, frame, part.atX, part.atY, part.right - part.left, part.bottom - part.top, 0, 1, 0, 1)
         life.parts[index] = part
