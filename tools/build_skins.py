@@ -3,7 +3,7 @@
 
 Usage: build_skins.py
 
-Reads art/skins/<skin>-{header,rail,edge,controls}.webp and writes the BLP
+Reads art/skins/<skin>-{header,rail,edge,controls,parts}.webp and writes the BLP
 textures in skins/<skin>/ plus the measurements in src/SkinArt.lua.  Needs
 Pillow and NumPy.  Everything is measured in window units, with the art kept at
 its own proportions: only plain boards are ever repeated or mirrored.
@@ -60,6 +60,11 @@ TUCK = 14   # units a post carries on up behind the header frame
 # bends: piece, kind, left, top, right, bottom, the point that moves, how far it moves.
 #        A flame's point goes just above its tip; any lower and the tip folds over.
 #        Everything on the outline stays put, so there's no join to see.
+# moving: parts cut out of the header and rail masters into <skin>-parts.webp.
+#        piece, kind, the point it turns on, the box drawn round that point (left, top, right,
+#        bottom), the same point in the sheet in pixels, pixels a unit, then two numbers:
+#        gear: degrees a second. needle: resting angle, seconds a cycle. swing: degrees, pace.
+#        drift: how far, seconds a cycle. The box must hold the part however far it turns.
 # motes: x, y and width they start from, how far they rise, seconds, how many, size, strength, colour.
 LIFE = {
     "ivy": dict(glows=[("Header", "breath", 48, 12, 92, 56, .5), ("Rail", "breath", 37, 562, 60, 64, .6),
@@ -88,7 +93,15 @@ LIFE = {
                      motes=(30, 575, 150, 70, 10, 6, 4.5, .7, (170, 220, 235))),
     "cog": dict(glows=[("Header", "breath", 53, 38, 84, 76, .45), ("Rail", "breath", 196, 552, 48, 62, .6),
                        ("Edge", "breath", 45, 545, 26, 44, .6)],
-                bends=[("Rail", "leaf", 164, 522, 188, 546, 183, 527, 1.4, 1.6)]),
+                # Teeth: 36, 32 and 24, so each pair keeps in step.
+                moving=[("Rail", "gear", 34.7, 562.1, -30, -30, 30, 30, 104, 104, 2.4, 14, 0),
+                        ("Rail", "gear", 57.6, 571.8, -21, -21, 21, 21, 284, 76, 2.4, -15.75, 0),
+                        ("Rail", "gear", 70.9, 582.7, -12, -12, 12, 12, 396, 44, 2.4, 21, 0),
+                        ("Rail", "needle", 176.1, 534, -12, -12, 12, 12, 458, 206, 2.4, 45, 14),
+                        ("Header", "gear", 29.7, 74.6, -20.5, -20.5, 20.5, 20.5, 104, 104, 3.5, -14, 0),
+                        ("Header", "gear", 55, 98.8, -17.5, -17.5, 17.5, 17.5, 284, 76, 2.88, 15.75, 0),
+                        ("Header", "gear", 981.7, 74.6, -21, -21, 21, 21, 104, 104, 3.42, 14, 0),
+                        ("Header", "gear", 947.8, 98.6, -17.5, -17.5, 17.5, 17.5, 284, 76, 2.88, -15.75, 0)]),
     "voodoo": dict(glows=[("Rail", "flame", 45, 556, 62, 70, .7), ("Rail", "flame", 190, 554, 40, 46, .7),
                           ("Rail", "flame", 176, 562, 34, 40, .7), ("Header", "breath", 58, 30, 116, 60, .4)],
                    bends=[("Rail", "flame", 39, 549, 51, 567, 45, 554, 1.3, .9), ("Rail", "flame", 185, 546, 195, 561, 190, 551, 1.1, 1),
@@ -97,10 +110,16 @@ LIFE = {
     "totem": dict(glows=[("Header", "breath", 60, 35, 120, 70, .35), ("Rail", "coal", 118, 558, 40, 28, .5)],
                   bends=[("Header", "leaf", 24, 62, 58, 108, 46, 92, 1.6, .6), ("Header", "leaf", 38, 20, 80, 58, 62, 30, 1.4, .7),
                          ("Rail", "water", 110, 500, 142, 552, 118, 526, 2.2, .5)]),
-    "zephyr": dict(glows=[("Header", "breath", 90, 30, 110, 60, .35), ("Header", "breath", 62, 95, 16, 20, .6),
-                          ("Rail", "breath", 184, 550, 16, 20, .6), ("Rail", "breath", 88, 567, 70, 30, .3)],
-                   bends=[("Header", "leaf", 50, 46, 74, 104, 62, 84, 2, .3), ("Rail", "leaf", 174, 508, 194, 558, 184, 538, 1.8, .3),
-                          ("Header", "leaf", 14, 40, 34, 112, 23, 84, 1.8, .4), ("Rail", "leaf", 6, 514, 44, 552, 24, 528, 1.5, .5)]),
+    "zephyr": dict(glows=[("Header", "breath", 90, 30, 110, 60, .35), ("Rail", "breath", 88, 567, 70, 30, .8)],
+                   bends=[("Rail", "leaf", 6, 508, 42, 548, 24, 526, 3.2, .8), ("Rail", "leaf", 30, 522, 80, 570, 60, 551, 1.8, 1.2),
+                          ("Rail", "leaf", 146, 519, 170, 547, 158, 531, 2.4, .6), ("Edge", "leaf", 34, 398, 52, 540, 44, 442, 2.6, .5)],
+                   moving=[("Header", "swing", 13.6, 14.5, -9.1, -5.1, 40.9, 59.9, 144.8, 242.2, 2, 6, 1.45),
+                           ("Header", "swing", 12.0, 20.6, -13.7, -1.5, 35.0, 97.2, 56.2, 15.0, 2, 4, 1.25),
+                           ("Header", "swing", 61.9, 37.8, -23.4, -4.5, 22.6, 64.0, 227.5, 19.9, 2, 8, 1.9),
+                           ("Header", "swing", 997.4, 12.8, -64.9, -8.1, -0.6, 31.9, 384.0, 253.2, 2, 5, 1.5),
+                           ("Header", "swing", 1004.0, 16.5, -47.3, -6.3, 8.0, 65.2, 412.8, 28.0, 2, 5, 1.3),
+                           ("Rail", "swing", 184.0, 498.3, -17.1, -2.3, 17.0, 57.4, 53.9, 231.3, 2, 8, 1.9),
+                           ("Rail", "drift", 14, 512, -12.5, -12.5, 12.5, 12.5, 429.4, 255.6, 2, 180, 19)]),
 }
 
 
@@ -456,9 +475,28 @@ def build(skin):
              "card": bright(parts["card"][int(parts["card"].shape[0] * .2):int(parts["card"].shape[0] * .8), 60:-60, :3]),
              "field": bright(parts["field"][int(parts["field"].shape[0] * .3):int(parts["field"].shape[0] * .7), 60:-60, :3]),
              "button": bright(parts["button"][int(parts["button"].shape[0] * .3):int(parts["button"].shape[0] * .7), 60:-60, :3])}
-    return skin, dict(rects=rects, hang=hang, bar=ew - 60, clear=clear,
+    return skin, dict(rects=rects, sheet=moving(skin, out), hang=hang, bar=ew - 60, clear=clear,
                       colours=dict(content=tile.mean((0, 1)), rail=board, raised=middle("card"), field=middle("field"),
                                    edge=rim, lit=np.median(lit, 0)))
+
+
+def moving(skin, out):
+    """The cut-out parts, drawn at the sheet's own size. Returns its width and height."""
+    if "moving" not in LIFE[skin]:
+        return None
+    art = np.asarray(Image.open(MASTERS / f"{skin}-parts.webp").convert("RGBA")).astype(float)
+    high, wide = art.shape[:2]
+    for name, kind, _, _, left, top, right, bottom, u, v, scale, amount, _ in LIFE[skin]["moving"]:
+        # as far as the box reaches when turned: past the sheet would show
+        most = np.radians(amount if kind == "swing" else 180)
+        for angle in np.linspace(-most, most, 73):
+            for x in (left, right):
+                for y in (top, bottom):
+                    across = u + (x * np.cos(angle) + y * np.sin(angle)) * scale
+                    down = v + (y * np.cos(angle) - x * np.sin(angle)) * scale
+                    assert 0 <= across <= wide and 0 <= down <= high, (skin, kind, u, v, "turns off its sheet")
+    blp(out / "Parts.blp", art, True)
+    return wide, high
 
 
 def glows(skin, out, pieces):
@@ -524,8 +562,9 @@ def lua(results):
         lines += [f"            {k} = {{ {', '.join(map(str, v))} }}," for k, v in r["rects"].items()]
         lines += ["        },"]
         life, listed = LIFE[skin], lambda values: ", ".join(f'"{v}"' if isinstance(v, str) else f"{v:g}" for v in values)
-        for field in ("glows", "bends"):
+        for field in ("glows", "bends", "moving"):
             lines += [f"        {field} = {{", *(f"            {{ {listed(v)} }}," for v in life.get(field, ())), "        },"]
+        lines += [f"        sheet = {{ {r['sheet'][0]}, {r['sheet'][1]} }},"] if r["sheet"] else []
         if "motes" in life:
             lines += [f"        motes = {{ {listed(life['motes'][:-1])}, {colour(life['motes'][-1])} }},"]
         lines += ["    },"]

@@ -3,17 +3,18 @@ local HC = ns.HammerCore
 local Skin = HC.Skin
 
 -- Small movements in the painted themes: flames flicker and lean, coals glow,
--- leaves sway, water ripples and a few sparks drift up.  What moves and where
--- comes from LIFE in tools/build_skins.py.
+-- leaves sway, water ripples, gears turn, chimes swing and a few sparks drift
+-- up.  What moves and where comes from LIFE in tools/build_skins.py.
 --
--- It all lies over the still art, so with it off the window looks as painted.
+-- Most of it lies over the still art.  Gears, needles and hanging things are cut
+-- out of the art instead, so with this off they stay, at rest where they were painted.
 -- One timer per window does the work, and a hidden window's timer doesn't run.
 
 local Life = { all = {} }
 Skin.Life = Life
 
 local STEP = 1 / 30
-local sin, floor, pi = math.sin, math.floor, math.pi
+local sin, cos, floor, pi = math.sin, math.cos, math.floor, math.pi
 
 function Life.On()
     local state = HC.State and HC.State()
@@ -60,7 +61,68 @@ end
 local LAYER = { Header = { "BACKGROUND", -7, "BORDER", 1 }, Rail = { "BACKGROUND", -7, "BORDER", 1 },
     Edge = { "ARTWORK", 1, "ARTWORK", 2 } }
 
+-- How far a cut-out part has turned just now, in degrees clockwise, then how far
+-- it has moved right and down, and its strength.  Without a time it's at rest.
+local function smooth(x)
+    x = math.max(0, math.min(1, x))
+    return x * x * (3 - 2 * x)
+end
+
+-- A gust crosses the window from the left, so things further right catch it later.
+local function gust(t, x)
+    t = t - x / 260
+    return 0.5 + 0.3 * sin(t * 0.47) + 0.2 * sin(t * 1.13 + 1)
+end
+
+local TURN = {
+    gear = function(t, part) return t and t * part.a % 360 or 0 end,
+    -- Pressure builds in fits and starts, then the valve lets it go.
+    needle = function(t, part)
+        if not t then return part.a end
+        local round = floor(t / part.b)
+        local at = t / part.b - round
+        local low, high = 0.18 + 0.12 * scatter(round, 1), 0.68 + 0.26 * scatter(round, 2)
+        local last = round > 0 and 0.68 + 0.26 * scatter(round - 1, 2) or low
+        local fall = smooth(at / 0.07)
+        local level = last + (low - last) * fall + (high - low) * smooth((at - 0.12) / 0.8)
+        if at < 0.2 then level = level + 0.07 * fall * math.exp(-at * 26) * sin(at * 150) end
+        level = level + (0.004 + 0.016 * at) * (sin(t * 17) + sin(t * 29.3)) + 0.025 * sin(t * 1.7)
+        return -118 + 236 * math.max(0, math.min(1, level))
+    end,
+    -- Leans with the wind and rocks harder the harder it blows.
+    swing = function(t, part)
+        if not t then return 0 end
+        local wind = gust(t, part.x)
+        t = t - part.x / 260
+        return part.a * ((0.25 + 0.55 * wind) * sin(t * part.b) + 0.2 * wind * sin(t * part.b * 2.3 + 1) - 0.25 * wind)
+    end,
+    -- Tumbles across now and then.
+    drift = function(t, part)
+        if not t then return 0, 0, 0, 0 end
+        local at = (t / part.b + 0.85) % 1 / 0.6
+        if at >= 1 then return 0, 0, 0, 0 end
+        return -60 + 250 * at + 38 * sin(at * 15), part.a * at + 7 * sin(at * 15 + 1),
+            16 * sin(at * 9) + 9 * sin(at * 15), smooth(at * 7) * smooth((1 - at) * 7)
+    end,
+}
+
+-- Turning the corners of what's read from the sheet turns the picture, and
+-- works whatever else is drawn from the same sheet.
+local function turn(part, t)
+    local angle, right, down, strength = TURN[part.kind](t, part)
+    local c, s = cos(angle * pi / 180) * part.scale, sin(angle * pi / 180) * part.scale
+    local l, u, r, d = part.left, part.top, part.right, part.bottom
+    local x, y, w, h = part.u, part.v, part.w, part.h
+    part.texture:SetTexCoord((x + l * c + u * s) / w, (y - l * s + u * c) / h, (x + l * c + d * s) / w, (y - l * s + d * c) / h,
+        (x + r * c + u * s) / w, (y - r * s + u * c) / h, (x + r * c + d * s) / w, (y - r * s + d * c) / h)
+    if right then
+        part.texture:SetPoint("TOPLEFT", part.frame, "TOPLEFT", part.atX + right, -(part.atY + down))
+        part.texture:SetAlpha(strength)
+    end
+end
+
 local function step(life, t)
+    for _, part in ipairs(life.parts) do turn(part, t) end
     for index, glow in ipairs(life.glows) do
         glow.texture:SetAlpha(math.max(0, math.min(1, glow.level(t, index) * glow.amount)))
     end
@@ -84,6 +146,7 @@ end
 local function show(life)
     local on = Life.On()
     for _, texture in ipairs(life.textures) do texture:SetShown(on) end
+    if not on then for _, part in ipairs(life.parts) do turn(part) end end
     life.driver:SetShown(on)
 end
 
@@ -96,20 +159,25 @@ end
 -- the header.  `tall` is the height below the header, where side art hangs from
 -- the bottom.
 function Life.Build(frames, art, width, tall)
-    local life = { glows = {}, bends = {}, motes = {}, textures = {}, time = 0 }
+    local life = { glows = {}, bends = {}, motes = {}, parts = {}, textures = {}, time = 0 }
     -- A piece's own art: where it starts in its frame, and its size.
     local PIECE = {
         Header = { file = "Header.blp", x = 0, y = 0, w = 1024, h = Skin.HEADER },
         Rail = { file = "Rail.blp", x = 0, y = tall - Skin.BODY, w = Skin.RAIL, h = Skin.BODY },
         Edge = { file = "Edge.blp", x = width - 60, y = tall - Skin.BODY, w = 60, h = Skin.BODY },
     }
-    local function add(frame, layer, level, file, shared)
+    local function piece(frame, layer, level, file, shared)
         local texture = Skin.Piece(frame, layer, level, file, shared)
         -- Snapping to whole pixels would turn a slow drift into little jumps.
         if texture.SetSnapToPixelGrid then
             texture:SetSnapToPixelGrid(false)
             texture:SetTexelSnappingBias(0)
         end
+        return texture
+    end
+    -- Anything added is hidden when this is off.
+    local function add(...)
+        local texture = piece(...)
         life.textures[#life.textures + 1] = texture
         return texture
     end
@@ -140,6 +208,17 @@ function Life.Build(frames, art, width, tall)
             end
         end
         if bend[1].SetVertexOffset then life.bends[#life.bends + 1] = bend end
+    end
+
+    for index, p in ipairs(art.moving) do
+        local on, layer, frame = PIECE[p[1]], LAYER[p[1]], frames[p[1]]
+        local part = { kind = p[2], x = p[3], left = p[5], top = p[6], right = p[7], bottom = p[8],
+            u = p[9], v = p[10], scale = p[11], a = p[12], b = p[13], w = art.sheet[1], h = art.sheet[2], frame = frame }
+        -- In front of any light painted on the same spot.
+        part.texture = (part.kind == "drift" and add or piece)(frame, layer[3], layer[4] + 1, "Parts.blp")
+        part.atX, part.atY = on.x + p[3] + part.left, on.y + p[4] + part.top
+        Skin.Place(part.texture, frame, part.atX, part.atY, part.right - part.left, part.bottom - part.top, 0, 1, 0, 1)
+        life.parts[index] = part
     end
 
     local m = art.motes

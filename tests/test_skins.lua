@@ -361,6 +361,53 @@ do
     HC.Skin.Life.SetOn(false)
     equal(HC.Skin.Life.all[2].driver:IsShown(), false, "and off again")
     wow.methods.SetVertexOffset = nil
+
+    -- Which way a cut-out part points, in degrees from how it was painted.
+    local real = wow.methods.SetTexCoord
+    wow.methods.SetTexCoord = function(texture, ...)
+        texture.coords = { ... }
+        if real then return real(texture, ...) end
+    end
+    local function angle(part)
+        local c = part.texture.coords
+        return math.deg(math.atan2(-(c[6] - c[2]) * part.h, (c[5] - c[1]) * part.w))
+    end
+    local function near(a, b) return math.abs((a - b + 180) % 360 - 180) < 0.01 end
+    local kinds = {}
+    for _, key in ipairs({ "cog", "zephyr" }) do
+        HC = addon({ hammerCore = { skin = key } }, OFFER)
+        open(HC)
+        local life = HC.Skin.Life.all[1]
+        local range = {}
+        for _ = 1, 1500 do
+            life.driver.scripts.OnUpdate(life.driver, 0.04)
+            for index, part in ipairs(life.parts) do
+                local seen, now = range[index] or { 999, -999 }, angle(part)
+                range[index] = { math.min(seen[1], now), math.max(seen[2], now) }
+                if part.kind == "gear" then
+                    assert(near(now, life.time * part.a), "gears turn evenly")
+                elseif part.kind == "needle" then
+                    assert(math.abs(now) <= 118.01, "the needle stays on its dial")
+                elseif part.kind == "swing" then
+                    assert(math.abs(now) <= part.a * 1.3, "nothing swings too far")
+                end
+            end
+        end
+        for index, part in ipairs(life.parts) do
+            kinds[part.kind] = true
+            local wide = part.kind == "needle" and 100 or part.kind == "swing" and part.a * 0.7 or 180
+            assert(range[index][2] - range[index][1] > wide, key .. " " .. part.kind .. " is easy to see")
+        end
+        HC.Skin.Life.SetOn(false)
+        for _, part in ipairs(life.parts) do
+            equal(part.texture:IsShown(), part.kind ~= "drift", part.kind .. " stays only if it's part of the picture")
+            if part.kind ~= "drift" then
+                assert(near(angle(part), part.kind == "needle" and part.a or 0), part.kind .. " goes back to rest")
+            end
+        end
+    end
+    assert(kinds.gear and kinds.needle and kinds.swing and kinds.drift, "every kind was tried")
+    wow.methods.SetTexCoord = real
     equal(#addon({}, OFFER).Skin.Life.all, 0, "nothing runs before the window is opened")
 end
 
