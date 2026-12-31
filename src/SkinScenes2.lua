@@ -316,40 +316,70 @@ Scene.Themes.castle = {
                 end
             end
         end,
-        -- A squire hurries in with a helmet, and finds the cloth on the floor.
-        squire = function(scene, e)
-            local trip, down, up = 3.1, 3.6, 6.9
-            local floorY = 597
-            if e > 0.3 and e < trip then
-                local f = (e - 0.3) / (trip - 0.3)
-                swap(scene, "squire", "stride", "pace", 4, 232 - 140 * f, floorY - 2 * abs(sin(e * 2 * pi * 1.25)), 1, 0, -1, 0.5 - 0.5 * cos(e * 2 * pi * 1.25))
-            elseif e >= trip and e < down + 0.12 then
-                local f = min(1, (e - trip) / (down - trip))
-                Put(scene, "trip", "trip", 4, 92 - 18 * f, floorY, smooth((e - trip) * 14) * (1 - smooth((e - down) / 0.12)), -34 * f * f, -1, 1)
-            end
-            if e >= down and e < up then
-                local f = e - down
-                Put(scene, "flat", "flat", 4, 58, floorY - 5 * abs(sin(f * 9)) * exp(-4 * f), smooth(f * 14) * smooth((up - e) / 0.15), 0, -1, 1)
-                for index = 1, 6 do
-                    if f < 1.3 then puff(scene, "flop" .. index, 5, 58 + (index - 3.5) * (9 + 12 * f), floorY - 3 - 9 * f, 0.4 * smooth(f * 14) * (1 - f / 1.3), 60 * index + 70 * f, 0.3 + 0.5 * f, STONE) end
+        -- Three enchants, one after another: fire, frost, then the Crusader's.
+        enchant = function(scene, e, t)
+            local fire, frost, holy = window(e, 0.5, 3.5, 0.7, 0.5), window(e, 3.3, 6.2, 0.7, 0.5), window(e, 6, 8.9, 0.6, 0.9)
+            local x, foot, long = SLOT[1], SLOT[2], 54      -- the blade showing, stone to crossguard
+            local middle = foot - long / 2
+            if fire > 0 then
+                local flick = 0.88 + 0.08 * sin(t * 13) + 0.04 * sin(t * 31)
+                Glow(scene, "heat", 0, x, middle - 4, 90, 120, 0.6 * fire * flick, 1, 0.4, 0.1)
+                Glow(scene, "ember", 2, x, middle, 20, 74, 0.7 * fire * flick, 1, 0.45, 0.12)
+                for index = 1, 34 do
+                    local at = t * 1.5 + scatter(index, 107)
+                    local round = floor(at)
+                    at = at - round
+                    local luck, other = scatter(round, index), scatter(index, round + 5)
+                    local lick = Put(scene, "lick" .. index, "puff", index % 3 == 0 and 0 or 3, x + 9 * (luck - 0.5) + 3.5 * sin(t * 6 + index) * at,
+                        foot - 2 - long * other - 24 * at, 0.75 * fire * smooth(at * 6) * (1 - at), 24 * (luck - 0.5), 0.36 * (1 - 0.65 * at), 0.75 * (1 - 0.35 * at))
+                    if lick then lick:SetBlendMode("ADD") end
+                    Tint(lick, 1, 0.62 - 0.42 * at, 0.16 - 0.12 * at)
                 end
-            elseif e >= up then
-                -- Best not to be here when anyone asks.
-                swap(scene, "squire", "stride", "pace", 4, 55 - 80 * (e - up), floorY - 3 * abs(sin(e * 2 * pi * 2.2)), smooth((e - up) / 0.15), -5, -1, 0.5 - 0.5 * cos(e * 2 * pi * 2.2))
-            end
-            local f = (e - trip - 0.15) / 1.35
-            if f > 0 then
-                -- The helmet finds a better place to be.
-                local top = SLOT[2] + PROUD - LONG - 1
-                local x, y, angle = 74 + (SLOT[1] - 74) * f, 548 + (top - 548) * f - 260 * f * (1 - f), -720 * (1 - f)
-                if f >= 1 then
-                    local s = e - trip - 1.5
-                    local fall = max(0, e - 7.9)
-                    x, y, angle = SLOT[1] + 26 * fall, top + 170 * fall * fall, 16 * exp(-1.6 * s) * sin(s * 11) + 330 * fall
-                    scene.shiver = 3 * exp(-3 * s) * sin(s * 24)
-                    Glow(scene, "ting", 6, SLOT[1], top, 50, 50, 0.8 * exp(-5 * s), 1, 0.9, 0.7)
+                for index = 1, 9 do
+                    local at = (t * 0.6 + scatter(index, 108)) % 1
+                    Glow(scene, "cinder" .. index, 4, x + 34 * (scatter(index, 109) - 0.5) + 5 * sin(t * 3 + index), foot - 20 - 95 * at, 5, 5, fire * sin(pi * at), 1, 0.6, 0.2)
                 end
-                Put(scene, "helmet", "helmet", 5, x, y, smooth(f * 12) * smooth((8.9 - e) / 0.3), angle, 1.35)
+            end
+            if frost > 0 then
+                Glow(scene, "chill", 0, x, middle, 92, 124, 0.65 * frost * (0.92 + 0.08 * sin(t * 2.3)), 0.3, 0.6, 1)
+                Glow(scene, "rime", 2, x, middle, 20, 78, 0.95 * frost, 0.5, 0.8, 1)
+                for index = 1, 14 do
+                    -- Cold air runs down the blade and out over the stone.
+                    local at = (t * 0.42 + index / 14) % 1
+                    local side = index % 2 == 0 and 1 or -1
+                    local out = max(0, at - 0.45) / 0.55
+                    puff(scene, "cold" .. index, 3, x + side * (3 + 44 * out), foot - long * (1 - smooth(at / 0.5)) + 14 * out * out, 0.36 * frost * sin(pi * at),
+                        50 * index + 40 * t * side, 0.28 + 0.6 * at, { 0.7, 0.88, 1 })
+                end
+                for index = 1, 10 do
+                    local at = t * 0.9 + scatter(index, 110)
+                    local round = floor(at)
+                    local shine = sin(pi * (at - round))
+                    Glow(scene, "ice" .. index, 4, x + 15 * (scatter(round, index) - 0.5), foot - 4 - (long - 4) * scatter(index, round + 3), 11 * shine, 11 * shine, frost * shine, 0.8, 0.95, 1)
+                end
+            end
+            if holy > 0 then
+                local beat = 0.8 + 0.2 * sin(e * 4.5)
+                Glow(scene, "grace", 0, x, middle - 6, 110, 150, 0.6 * holy * beat, 1, 0.93, 0.72)
+                Glow(scene, "white", 2, x, middle, 19, 82, holy * beat, 1, 0.98, 0.9)
+                for index = 0, 2 do
+                    -- Light runs up from the stone.
+                    local at = (e * 0.9 + index / 3) % 1
+                    Glow(scene, "surge" .. index, 3, x, foot - 80 * at, 26, 34, holy * sin(pi * at), 1, 0.95, 0.78)
+                end
+                for index = 1, 14 do
+                    local at = (e * 0.45 + scatter(index, 113)) % 1
+                    Glow(scene, "mote" .. index, 4, x + 66 * (scatter(index, 114) - 0.5), foot - 110 * at, 7, 7, holy * sin(pi * at), 1, 0.95, 0.75)
+                end
+            end
+            for index, at in ipairs({ 0.6, 3.4, 6.1 }) do
+                -- Each one takes with a flash and a shiver.
+                local s = e - at
+                if s > 0 and s < 1.5 then
+                    local shade = ({ { 1, 0.6, 0.25 }, { 0.6, 0.85, 1 }, { 1, 0.97, 0.85 } })[index]
+                    Glow(scene, "take", 5, x, middle, 60 + 90 * s, 90 + 80 * s, exp(-4.5 * s) * smooth(s * 12), shade[1], shade[2], shade[3])
+                    scene.shiver = 2.6 * exp(-4 * s) * sin(s * 28)
+                end
             end
         end,
         -- They don't make them like they used to.
