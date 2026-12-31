@@ -1,14 +1,14 @@
 # HammerCore
 
 The shared foundation for Consecrated Hammer's World of Warcraft addons:
-Salve, CheckMark, Speedster, HammerLink, Buffsmith and Loreforge. It gives each addon
-the same settings window, theme, commands, chat style, startup message,
+Salve, CheckMark, Speedster, HammerLink, Buffsmith, Loreforge, Barforge and
+Dovetail. It gives each addon the same settings window, theme, commands, chat style, startup message,
 minimap button and reference pages, so they feel like one family.
 
 HammerCore is **not** an addon and is **not** installed by players. Each
 addon vendors a pinned copy under `Libs/HammerCore/` and loads it into its
 own private namespace, with no LibStub and only one small global, for the
-shared What's new window. Six addons can each run a different HammerCore
+shared What's new window. Every addon can each run a different HammerCore
 version without affecting one another.
 
 ## Starting a new addon
