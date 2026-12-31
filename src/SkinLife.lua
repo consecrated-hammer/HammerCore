@@ -96,8 +96,13 @@ local TURN = {
         return -118 + 236 * math.max(0, math.min(1, level))
     end,
     -- Leans with the wind and rocks harder the harder it blows.
-    swing = function(t, part)
+    -- A scene can set one ringing.
+    swing = function(t, part, scene)
         if not t then return 0 end
+        if scene and scene.chime == part.index and scene.ring > 0 then
+            local still = part.a * 0.3 * sin(t * part.b)
+            return still + (part.a * 1.2 * sin(t * 9) - still) * scene.ring
+        end
         local wind = gust(t, part.x)
         t = t - part.x / 260
         return part.a * ((0.25 + 0.55 * wind) * sin(t * part.b) + 0.2 * wind * sin(t * part.b * 2.3 + 1) - 0.25 * wind)

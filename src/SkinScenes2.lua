@@ -546,6 +546,8 @@ Scene.Themes.cog = {
 
 local MIDDLE = { 108, 575 }
 local LOOSE = { "white", "blue", "down", "white", "down", "blue", "white", "down", "blue" }
+local CHIME = { 184, 498.3 }          -- where the wind chime hangs
+local WISPS = { { 0.45, 0.8, 1 }, { 0.5, 1, 0.85 }, { 0.75, 0.72, 1 } }
 local CLOUD, DARK = { 0.8, 0.88, 0.95 }, { 0.3, 0.35, 0.44 }
 
 -- A streak of wind crossing from the left, `f` of the way over.
@@ -577,11 +579,11 @@ Scene.Themes.zephyr = {
                 local wide = (26 + 58 * luck) * (0.65 + 0.35 * fill)
                 local y = MIDDLE[2] - (18 + (30 + 95 * scatter(index, 122)) * fill) * up
                 local near = 0.5 + 0.5 * sin(a)
-                Put(scene, "loose" .. index, name, 4, x0 + (scene.sweep or 0) * (0.6 + luck) + wide * reach * cos(a), y + 9 * sin(a) + 5 * sin(scene.phase * 2.1 + index) - high,
+                Put(scene, "loose" .. index, name, 4, x0 + wide * reach * cos(a), y + 9 * sin(a) + 5 * sin(scene.phase * 2.1 + index) - high,
                     up * (0.55 + 0.45 * near), 90 + 55 * cos(a) + 25 * sin(scene.phase * 1.7 + index * 3), 0.7 + 0.35 * near)
             end
         end
-        scene.around, scene.sweep, scene.calm = nil, nil, nil
+        scene.around, scene.calm, scene.ring = nil, nil, 0
     end,
     endings = {
         -- It gets itself in a spin.
@@ -624,63 +626,121 @@ Scene.Themes.zephyr = {
             end
             scene.calm = 1 - 0.6 * here
         end,
-        -- A cloud serpent, on its way home.
-        serpent = function(scene, e)
-            local function fly(id, f, x, y, tilt, size, alpha)
-                if f <= 0 or f >= 1 then return end
-                -- A wave in its body flattens out, then goes the other way.
-                local wave = cos(e * 2 * pi * 0.7)
-                local tall = abs(size) * (0.5 + 0.5 * abs(wave))
-                Put(scene, id .. 1, "serpent1", 5, x, y, alpha * smooth(0.5 + wave * 4), tilt, size, tall)
-                Put(scene, id .. 2, "serpent2", 5, x, y, alpha * smooth(0.5 - wave * 4), tilt, size, tall)
+        -- An isle drifts by, a long way from Nagrand.
+        isle = function(scene, e, t)
+            local f = (e - 0.4) / 8.9
+            if f <= 0 or f >= 1 then return end
+            -- It slows down through the middle, so there's time to look.
+            local function at(when) return 108 + 175 * (0.42 * when + 0.58 * when ^ 3) end
+            local f2 = 2 * f - 1
+            local x, y = at(f2), 492 + 4 * sin(e * 1.3)
+            local tilt = 1.6 * sin(e * 0.9)
+            for index = 1, 3 do
+                -- Loose rocks keep it company.
+                local side = ({ -58, 52, 26 })[index]
+                Put(scene, "rock" .. index, "rock" .. index, index == 3 and 2 or 4, at(f2 - 0.05 * index) + side + 3 * sin(e + index * 2),
+                    ({ 522, 530, 566 })[index] + 5 * sin(e * 1.5 + index * 2.2), 0.95, 7 * sin(e * 0.8 + index * 1.7), ({ 0.9, 0.75, 0.55 })[index])
             end
-            local f = (e - 0.6) / 4
-            fly("near", f, -80 + 370 * f, 500 - 40 * f + 22 * sin(f * 9), 9 * cos(f * 9) - 5, 1.15, 1)
-            local x = -80 + 370 * f
-            -- It trails a bit of cloud.
-            for index = 1, 14 do
-                local s = e - 0.6 - 0.28 * index
-                if s > 0 and s < 1.8 then
-                    local g = 0.07 * index
-                    puff(scene, "trail" .. index, 3, -135 + 370 * g, 502 - 40 * g + 22 * sin(g * 9), 0.32 * smooth(s * 3) * (1 - s / 1.8), 80 * index, 0.7 + 0.5 * s, CLOUD)
+            Put(scene, "isle", "isle", 3, x, y, 1, tilt, 1)
+            for index = 1, 26 do
+                -- The stream runs over the edge and the wind takes it.
+                local s = (t * 0.55 + index / 26) % 1
+                local down = 74 * s * (0.45 + 0.55 * s)
+                local back = 30 * s ^ 2.2 + 3 * s * sin(t * 3 + s * 6)
+                local wx, wy = x - 43 - back, y - 9 + down
+                Glow(scene, "water" .. index, 4, wx, wy, 5 + 9 * s, 12 + 10 * s, 0.75 * (1 - s) * smooth(s * 12), 0.65, 0.85, 1)
+                if index % 3 == 0 then
+                    puff(scene, "spray" .. index, 4, wx - 4 * s, wy, 0.3 * sin(pi * s), 90 * index + 40 * t, 0.25 + 0.6 * s, CLOUD)
                 end
             end
-            scene.sweep = f > 0 and f < 1 and 26 * exp(-((x - 120) / 70) ^ 2) or 0
-            f = (e - 5.2) / 3.6
-            fly("far", f, 260 - 320 * f, 432 + 10 * sin(f * 8), -5 * cos(f * 8), -0.65, 0.85)
-        end,
-        -- A windrider, saddled and in a hurry.
-        windrider = function(scene, e)
-            local f = (e - 0.7) / 2.9
-            if f > 0 and f < 1 then
-                local x = -60 + 335 * f
-                bird(scene, "near", "rider", "sweep", x, 520 - 62 * f + 10 * sin(f * 6), -12 + 6 * f, 1.25, e * 1.8, 1)
-                scene.sweep = 34 * exp(-((x - 135) / 60) ^ 2)
+            for index = 1, 6 do
+                -- Cloud gathers underneath it.
+                puff(scene, "under" .. index, 2, at(f2 - 0.12) - 50 + 20 * index, 566 + 8 * sin(index * 2.1), 0.28 * sin(pi * f), 70 * index + 8 * t, 1 + 0.4 * scatter(index, 129), CLOUD)
             end
-            for index = 1, 6 do streak(scene, "wake" .. index, (e - 0.9 - 0.13 * index) / 1.8, 440 + 24 * index, 0.8, 1.1, -8) end
-            f = (e - 4.5) / 3.8
-            if f > 0 and f < 1 then
-                bird(scene, "far", "rider", "sweep", 245 - 285 * f, 438 - 26 * sin(pi * f), 4, -0.62, e * 2.1, 0.9)
-            end
+            scene.calm = 1 - 0.55 * window(e, 0.4, 9.2, 1, 1)
         end,
-        -- And then the sun comes out.
-        rainbow = function(scene, e, t)
-            local here = window(e, 1, 9.2, 1.6, 1.4)
-            Glow(scene, "sun", 1, MIDDLE[1], 560, 300, 220, 0.16 * here, 1, 0.85, 0.55)
-            Put(scene, "rainbow", "rainbow", 2, MIDDLE[1], 592 + 26 * (1 - smooth((e - 1) / 2)), 0.72 * here, 0, 0.98)
+        -- The wind pulls itself together, and it has something to say.
+        elemental = function(scene, e, t)
+            local come, go = smooth((e - 0.5) / 1.7), smooth((e - 7.3) / 1.5)
+            local roar = window(e, 3.3, 6.2, 0.3, 0.6)
+            local x = MIDDLE[1] + 4 * sin(e * 1.1) + 1.2 * roar * sin(t * 47)
+            local size = (0.35 + 0.65 * come) * (1 + 0.012 * sin(t * 2.2) + 0.07 * roar + 0.3 * go)
+            swap(scene, "air", "calm", "roar", 3, x, 596 - 14 * go, come * (1 - go) * 0.97, 2.5 * sin(e * 1.3), size, roar)
+            -- The whirlwind it stands on keeps turning.
+            for index = 0, 2 do
+                local at = (t * 1.9 + index / 3) % 1
+                Tint(Put(scene, "spin" .. index, "whirl", 4, x + 2 * sin(t * 6 + index), 598, come * (1 - go) * 0.5 * sin(pi * at), 0,
+                    (index == 1 and -1 or 1) * (0.42 + 0.2 * at), 0.5), 0.85, 0.94, 1)
+            end
             for index = 1, 10 do
-                -- A cloud at each end.
-                local side = index % 2 == 0 and 1 or -1
-                puff(scene, "foot" .. index, 5, MIDDLE[1] + side * (86 - 7 * floor(index / 2)) + 3 * sin(t * 0.6 + index), 588 - 6 * scatter(index, 125), 0.75 * here, 70 * index + 4 * t, 0.85 + 0.5 * scatter(index, 126), CLOUD)
+                -- Mist it's made from, drawn in and later let go.
+                local a = index * 2.4 + e * 2.2
+                local out = 75 * (1 - come) + 8 + 70 * go
+                puff(scene, "mist" .. index, 5, x + out * cos(a), 555 - 26 * scatter(index, 130) + 0.55 * out * sin(a), 0.5 * window(e, 0.2, 9.2, 0.7, 1) * max(1 - come, go, 0.12),
+                    70 * index + 60 * e, 0.8 + 0.6 * scatter(index, 131), CLOUD)
             end
-            for index = 1, 12 do
-                local s = (e - 2.2 - 0.42 * index) / 0.8
-                if s > 0 and s < 1 then
-                    local a = pi * (0.12 + 0.76 * scatter(index, 127))
-                    Glow(scene, "glint" .. index, 5, MIDDLE[1] - 85 * cos(a), 592 - 85 * sin(a), 14 * sin(pi * s), 14 * sin(pi * s), sin(pi * s), 1, 1, 0.9)
+            for index = 1, 14 do
+                -- Its breath, out to both sides.
+                local side = index % 2 == 0 and 1 or -1
+                local f = (e - 3.4 - 0.19 * index) / 0.7
+                if f > 0 and f < 1 then
+                    Tint(Put(scene, "roar" .. index, "gust", 5, x + side * (18 + 105 * f), 430 + 130 * scatter(index, 132), 0.9 * sin(pi * f), side * (16 * scatter(index, 133) - 8), side * 0.75, 1.2), 0.85, 0.94, 1)
                 end
             end
-            scene.calm = 1 - 0.5 * here
+            scene.around = { MIDDLE[1], 1 + 1.1 * roar, 0 }
+            scene.phase = (scene.phase or 0) + 0.03 * roar
+        end,
+        -- Three wisps of wind find something to play with.
+        wisps = function(scene, e, t)
+            local function at(index, when)
+                local lag = 0.34 * (index - 1)
+                -- In from the left and round in loops, each on the next one's tail.
+                local s = when - lag
+                local a = 2.5 * s - 2.6
+                local x, y = 96 + 66 * cos(a), 492 + 44 * sin(a * 2)
+                local come = smooth((s - 0.4) / 1.1)
+                x, y = -45 + (x + 45) * come, 455 + (y - 455) * come
+                -- Then round and round the chimes.
+                local b = 5.6 * when - index * 2.1
+                local near = smooth((s - 3) / 0.9)
+                x = x + (CHIME[1] - 5 + 21 * cos(b) - x) * near
+                y = y + (CHIME[2] + 27 + 25 * sin(when * 1.7 + index * 2.1) + 7 * sin(b) - y) * near
+                -- And away over the top.
+                local f = max(0, (s - 6.9) / 1.3)
+                return x - 260 * f * f, y - 120 * f * (1 - 0.4 * f)
+            end
+            for index = 1, 3 do
+                local shade = WISPS[index]
+                local here = window(e, 0.5, 9.4, 0.4, 0.5)
+                for tail = 26, 1, -1 do
+                    local left = 1 - tail / 27
+                    local x, y = at(index, e - 0.016 * tail)
+                    -- The tail frays into two strands that wind round each other.
+                    local twist = 4 * (1 - left) * sin(t * 11 - tail * 0.45 + index)
+                    local wide = 7 + 12 * left
+                    Glow(scene, "tail" .. index .. "." .. tail, 4, x + twist, y + twist, wide, wide, here * 0.42 * left, shade[1], shade[2], shade[3])
+                    if tail % 2 == 0 then
+                        Glow(scene, "strand" .. index .. "." .. tail, 4, x - twist, y - twist, wide, wide, here * 0.4 * left, shade[1], shade[2], shade[3])
+                    end
+                end
+                local x, y = at(index, e)
+                local pulse = 1 + 0.12 * sin(t * 7 + index * 2)
+                Glow(scene, "aura" .. index, 4, x, y, 46 * pulse, 46 * pulse, here * 0.5, shade[1], shade[2], shade[3])
+                Glow(scene, "body" .. index, 5, x, y, 20 * pulse, 20 * pulse, here, shade[1], shade[2], shade[3])
+                Glow(scene, "heart" .. index, 5, x, y, 9, 9, here, 1, 1, 1)
+            end
+            -- The chimes ring, and it shows.
+            scene.chime, scene.ring = 6, window(e, 3.7, 9.2, 0.5, 2.2)
+            for index = 1, 12 do
+                local s = (e - 3.8 - 0.32 * index) / 1.1
+                if s > 0 and s < 1 then
+                    local luck = scatter(index, 134)
+                    local size = 13 * sin(pi * s)
+                    Glow(scene, "note" .. index, 5, CHIME[1] - 24 + 40 * luck + 5 * sin(s * 6 + index), CHIME[2] + 40 - 62 * s - 14 * scatter(index, 135), size, size, sin(pi * s), 0.9, 0.97, 1)
+                end
+            end
+            Glow(scene, "chimes", 2, CHIME[1], CHIME[2] + 28, 70, 90, 0.3 * scene.ring * (0.75 + 0.25 * sin(t * 9)), 0.6, 0.85, 1)
+            scene.calm = 1 - 0.5 * window(e, 0.4, 9, 1, 1)
         end,
     },
 }
