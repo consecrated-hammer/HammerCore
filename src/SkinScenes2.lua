@@ -8,7 +8,7 @@ local Scene = Life.Scene
 local sin, cos, exp, floor, pi, min, max, abs = math.sin, math.cos, math.exp, math.floor, math.pi, math.min, math.max, math.abs
 local smooth, scatter = Life.Smooth, Life.Scatter
 local Put, Glow, Tint = Scene.Put, Scene.Glow, Scene.Tint
-local window, bird = Scene.Window, Scene.Bird
+local window = Scene.Window
 
 -- Seconds since the last frame, for what speeds up and slows down.
 local function passed(scene, t)
@@ -25,7 +25,6 @@ end
 
 local WHEEL = { 51.5, 533 }
 local RIM = 55                        -- the wheel's radius
-local MOUSE = 1.7
 local NAIL = { 189.2, 458.6 }
 
 -- Bits of straw thrown up from x, y, `s` seconds ago.
@@ -38,18 +37,6 @@ local function chaff(scene, id, s, x, y, count, reach)
         Put(scene, id .. index, "straw" .. (index % 2 + 1), 6, px, py, smooth(s * 12) * smooth((1.4 - s) / 0.5),
             360 * luck + 300 * (other - 0.5) * s, 1.1 + 0.4 * other)
     end
-end
-
--- Two pictures of the same animal, a quick change apart.
-local function swap(scene, id, one, two, level, x, y, alpha, angle, size, mix, low)
-    Put(scene, id .. 1, one, level, x, y, alpha * (1 - smooth((mix - 0.5) / 0.3)), angle, size, abs(size), low)
-    Put(scene, id .. 2, two, level, x, y, alpha * smooth((mix - 0.2) / 0.3), angle, size, abs(size), low)
-end
-
--- A mouse on the rim, `a` degrees round from the top.
-local function onrim(scene, a, way, beat)
-    local c, s = cos(a * pi / 180), sin(a * pi / 180)
-    swap(scene, "rider", "mouse1", "mouse2", -3, WHEEL[1] + (RIM + 1) * s, WHEEL[2] - (RIM + 1) * c, 1, a, way, 0.5 - 0.5 * cos(beat * 2 * pi))
 end
 
 Scene.Themes.stable = {
@@ -79,105 +66,94 @@ Scene.Themes.stable = {
         chaff(scene, "kick", scene.since, 92, 574, 9, 0.7)
     end,
     endings = {
-        -- A hen had been sitting in there.
-        hen = function(scene, e)
-            local x, y = 124, 584
-            for index = 0, 1 do
-                Put(scene, "nest" .. index, "tuft", 6, x - 9 + 18 * index, y - 3 + 1.5 * sin(e * 40 + index * 2) * window(e, 0.3, 1.2, 0.3, 0.05),
-                    smooth(e * 5) * smooth((1.5 - e) / 0.3), 12 * index)
-            end
-            chaff(scene, "burst", e - 1.15, x, y - 8, 18, 1.1)
-            local f = e - 1.1
-            if f < 0 then return end
-            if f < 2.9 then
-                -- Up in a panic, and down in a flutter.
-                local up = f < 0.8 and 92 * sin(f / 0.8 * pi / 2) or 92 * (1 - smooth((f - 0.8) / 2.1))
-                local px = x - 26 * smooth(f / 2.7) + 9 * sin(f * 3.3)
-                swap(scene, "hen", "henup", "hendown", 5, px, y + 12 * (1 - smooth(f * 3)) - up, 1, -14 * exp(-f) + 6 * sin(f * 5), -1.2,
-                    0.5 - 0.5 * cos(f * 2 * pi * (f < 0.8 and 6 or 4.4)), y + 1)
-                return
-            end
-            f = f - 2.9
-            -- She collects herself, has a peck, and struts off.
-            local go = max(0, f - 2)
-            local px = x - 26 + 9 * sin(2.9 * 3.3) * (1 - smooth(f * 2)) + 62 * go * smooth(go * 2)
-            local way = f > 1.7 and 1.2 or -1.2
-            local peck = way * 24 * window(f, 0.7, 1.1, 0.13) + way * 24 * window(f, 1.15, 1.5, 0.13)
-            Put(scene, "stand", "hen", 5, px, y - 3 * abs(sin(go * 9)), 1, peck + 5 * sin(go * 9) * min(1, go), way, 1.2)
-            scene.rate = 0.4
-        end,
-        -- A cat was asleep in the straw, and goes back to it.
-        cat = function(scene, e, t)
-            local up = smooth((e - 0.6) / 0.8)
-            if up <= 0 then return end
-            local x, y, gone = 128, 587, smooth((9.6 - e) / 0.7)
-            local stretch, sleep = smooth((e - 3.4) / 0.25), smooth((e - 6) / 0.3)
-            local arch = 0.03 * sin(max(0, min(1, (e - 3.6) / 2.2)) * pi)
-            local low = 584
-            -- Its head turns to see who did that: a small tip each way.
-            Put(scene, "awake", "awake", 5, x, y + 42 * (1 - up), gone * (1 - stretch), 1.5 * sin(max(0, e - 1.6) * 2.4), 1.08, 1.08, low)
-            Put(scene, "stretch", "stretch", 5, x, y, stretch * (1 - smooth((e - 6.2) / 0.3)) * gone, 0, 1.08 + arch, 1.08 - arch, low)
-            local breath = 0.02 * sin(t * 2)
-            Put(scene, "asleep", "asleep", 5, x, y, sleep * gone, 0, 1.08 - breath * 0.4, 1.08 + breath, low)
+        -- The hay fork comes down off its hooks.
+        fork = function(scene, e)
+            local hit = 1.15
+            local s = e - hit
+            local f = max(0, min(1, (e - 0.6) / (hit - 0.6)))
+            local there = smooth((e - 0.6) * 9) * smooth((9 - e) / 0.8)
+            -- It lands deep, and the handle sings.
+            local quiver = s > 0 and 7 * exp(-1.5 * s) * sin(s * 27) or 0
+            Put(scene, "fork", "fork", 3, 124, 590 - 105 * (1 - f * f), there, 5 + quiver, 1, 1, 582)
             for index = -1, 1 do
-                Put(scene, "nest" .. index, "tuft", 6, x + 19 * index, 584 + abs(index), up * gone, 14 * index, 1.05)
+                Put(scene, "nest" .. index, "tuft", 5, 124 + 15 * index, 583 + abs(index) + 2 * exp(-4 * max(0, s)) * sin(s * 30 + index), smooth(s * 12) * there, 13 * index, 1)
             end
-            chaff(scene, "rustle", e - 0.7, x, 578, 10, 0.6)
-            scene.rate = 1 - 0.85 * smooth((e - 1.2) / 1.5)
-        end,
-        -- A mouse thinks it's an exercise wheel.
-        mouse = function(scene, e)
-            local on, slip = 1.9, 5.9
-            local beat = e * 5
-            if e > 0.4 and e < on then
-                local f = (e - 0.4) / (on - 0.4)
-                swap(scene, "mouse", "mouse1", "mouse2", 5, 222 - 116 * f, 582 - 15 * smooth((f - 0.8) / 0.2), 1, 0, -MOUSE, 0.5 - 0.5 * cos(beat * 2 * pi))
-            elseif e >= on and e < on + 0.9 then
-                onrim(scene, 122 - 106 * smooth((e - on) / 0.9), -MOUSE, beat)
-            elseif e >= on + 0.9 and e < slip then
-                -- Faster and faster, until its feet can't keep up.
-                local f = (e - on - 0.9) / (slip - on - 0.9)
-                onrim(scene, 16 + 7 * sin(e * 2.3) * (1 - f) - 14 * f ^ 4, MOUSE, beat + 6 * f * f)
-                scene.rate = 0.8 + 0.8 * f
-            end
-            local f = e - slip
-            if f < 0 then return end
-            scene.rate = 1.6 - 1.2 * smooth(f / 2)
-            -- Round it goes, then off.
-            local round = 2 - 600 * f
-            if round > -590 then onrim(scene, round, MOUSE, 0.1) return end
-            f = f - 592 / 600
-            local g = f / 0.8
-            if g < 1 then
-                Put(scene, "flung", "mouse1", 5, 98 + 34 * g, 562 + 16 * g - 200 * g * (1 - g), 1, 500 * g, MOUSE)
-                return
-            end
-            f = f - 0.8
-            chaff(scene, "land", f, 132, 582, 12, 0.7)
-            if f > 0.9 then
-                swap(scene, "mouse", "mouse1", "mouse2", 5, 132 + 100 * (f - 0.9), 584, smooth((f - 0.9) * 8), 0, MOUSE, 0.5 - 0.5 * cos(beat * 2.4 * pi))
-            end
-        end,
-        -- A horse has noticed the hay.
-        horse = function(scene, e)
-            local inside = window(e, 0.4, 9.6, 1.6, 1.5)
-            if inside <= 0 then return end
-            local down = window(e, 2.2, 3.9, 0.7, 0.6)
-            local bite = smooth((e - 3.05) / 0.15)
-            local chew = smooth((e - 4) / 0.4)
-            local angle = 15 - 16 * down + 1.2 * sin(e * 1.7) + 1.6 * chew * sin(e * 11) * smooth((7.9 - e) / 0.4)
-            local x, y = 221 + 130 * (1 - inside), 517 + 0.8 * chew * sin(e * 11 + 1)
-            Put(scene, "horse", "horse", 5, x, y, 1 - bite, angle)
-            Put(scene, "chew", "chew", 5, x, y, smooth((e - 2.95) / 0.15), angle)
-            chaff(scene, "bite", e - 3, 124, 578, 7, 0.45)
-            for index = 1, 5 do
-                -- It isn't a tidy eater.
-                local f = e - 4.2 - 0.6 * index
-                if f > 0 and f < 1 then
-                    Put(scene, "crumb" .. index, "straw" .. (index % 2 + 1), 6, 130 + 7 * sin(index * 5) - 3 * f, 555 + 32 * f * f, smooth(f * 8) * smooth((1 - f) * 5), 200 * f + 70 * index, 0.8)
+            chaff(scene, "burst", s, 124, 576, 22, 1.1)
+            Glow(scene, "ring", 2, 124, 578, 130, 50, s > 0 and 0.7 * exp(-4 * s) or 0, 1, 0.75, 0.35)
+            -- What it shook loose drifts down for a while.
+            for index = 1, 12 do
+                local g = e - 1.6 - 0.45 * index
+                if g > 0 and g < 3 then
+                    local luck = scatter(index, 96)
+                    Put(scene, "drift" .. index, "straw" .. (index % 2 + 1), 6, 78 + 105 * luck + 9 * sin(g * 2.2 + index), 480 + 32 * g, smooth(g * 3) * smooth((3 - g) * 2) * smooth((9.6 - e) * 2),
+                        60 * sin(g * 2 + index) + 90 * luck, 1.1)
                 end
             end
-            scene.rate = 0.35
+            scene.rate = 0.5
+        end,
+        -- A carrot on a stick, and the wheel gives chase.
+        carrot = function(scene, e)
+            local low = smooth((e - 0.5) / 1.3) * (1 - smooth((e - 7.9) / 1.1))
+            if low <= 0 then return end
+            local tease = window(e, 2.2, 7.6, 0.6, 0.8)
+            local long = 4 + 72 * low
+            local angle = 15 * sin(e * 2.5) * tease + 4 * sin(e * 1.7) * (1 - tease)
+            local a = angle * pi / 180
+            local x, y = 122, Life.TOP - 2
+            -- The twine, then the carrot on the end of it.
+            Put(scene, "twine", "twine", 3, x, y, smooth(low * 6), angle, 1, long / 18)
+            Put(scene, "carrot", "carrot", 4, x - long * sin(a), y + long * cos(a), smooth(low * 6), angle * 1.25)
+            Glow(scene, "want", 2, x - (long + 24) * sin(a), y + (long + 24) * cos(a), 90, 96, 0.35 * low, 1, 0.6, 0.25)
+            scene.rate = 1 + 1.1 * tease
+            for index = 1, 3 do chaff(scene, "spin" .. index, e - 1.3 - 1.5 * index, 84, 574, 10, 0.8) end
+        end,
+        -- Somebody's apples were under there.
+        apples = function(scene, e)
+            local out = 1 - smooth((e - 8.3) / 1)
+            local size = 11.5
+            for index, apple in ipairs({ { 0.8, 158, 1 }, { 1.3, 134, 0.92 }, { 1.9, 111, 1.04 }, { 2.6, 146, 0.95, true }, { 3.3, 122, 0.9, true } }) do
+                local s = e - apple[1]
+                chaff(scene, "burst" .. index, s, 88, 576, 7, 0.6)
+                if s > 0 then
+                    -- A hop out of the straw, then it rolls until it runs out.
+                    local r = size * apple[3]
+                    local f = 1 - exp(-1.7 * s)
+                    local x = 84 + (apple[2] - 84) * f / (1 - exp(-1.7 * 4))
+                    local ground = apple[4] and 590 - 2 * r * 0.84 or 590
+                    local hop = s < 0.7 and 40 * sin(pi * s / 0.7) or s < 1.1 and 12 * sin(pi * (s - 0.7) / 0.4) or 0
+                    if apple[4] then hop = s < 0.9 and 48 * sin(pi * s / 0.9) or s < 1.25 and 6 * sin(pi * (s - 0.9) / 0.35) or 0 end
+                    x = min(x, apple[2])
+                    Put(scene, "apple" .. index, "apple", apple[4] and 5 or 4, x, ground - r - hop + 1.5, smooth(s * 9) * out, (x - apple[2]) / r * 180 / pi + 9 * (index - 3), apple[3])
+                end
+            end
+            for index = -2, 2 do
+                Put(scene, "nest" .. index, "tuft", 6, 133 + 17 * index, 590, smooth((e - 3.6 - 0.1 * abs(index)) / 0.8) * out, 9 * index, 0.95)
+            end
+            scene.rate = 0.6
+        end,
+        -- The wheel spins straw into gold.
+        gold = function(scene, e, t)
+            local on = window(e, 0.8, 8.2, 1.4, 1.2)
+            scene.rate = 1 + 1.6 * on
+            Glow(scene, "blaze", -5, WHEEL[1], WHEEL[2], 170, 170, 0.75 * on, 1, 0.7, 0.2)
+            Glow(scene, "hub", -1, WHEEL[1], WHEEL[2], 44, 44, 0.8 * on * (0.85 + 0.15 * sin(t * 9)), 1, 0.85, 0.45)
+            for index = 1, 18 do
+                -- Light runs round the rim,
+                local a = (index / 18 + e * 0.95) * 2 * pi
+                Glow(scene, "rim" .. index, -3, WHEEL[1] + RIM * sin(a), WHEEL[2] - RIM * cos(a), 17, 17, on * (0.35 + 0.65 * (index % 6) / 5), 1, 0.78, 0.3)
+            end
+            for index = 1, 30 do
+                -- and comes off it as gold, which settles on the straw.
+                local at = e * 0.5 + scatter(index, 97)
+                local round = floor(at)
+                at = at - round
+                local luck, other = scatter(round, index + 3), scatter(index, round + 9)
+                local x = 96 + (30 + 78 * luck) * at
+                local y = min(586 - 6 * other, 548 - (80 + 90 * other) * at + 190 * at * at)
+                local size = 5 + 5 * luck
+                Glow(scene, "spun" .. index, 5, x, y, size, size, on * smooth(at * 9) * smooth((1 - at) * 3) * (0.7 + 0.3 * sin(t * 11 + index)), 1, 0.82, 0.35)
+            end
+            Glow(scene, "heap", 3, 132, 584, 140, 34, 0.75 * smooth((e - 2) / 3) * on, 1, 0.75, 0.25)
         end,
         -- All that rattling shakes the horseshoe off its nail.
         shoe = function(scene, e)
@@ -280,39 +256,59 @@ Scene.Themes.castle = {
             grit(scene, "in", e - 8.02, 14, 1.1)
             Glow(scene, "thud", 4, SLOT[1], SLOT[2], 120, 46, e > 8.02 and 0.9 * exp(-4 * (e - 8.02)) or 0, 1, 0.85, 0.55)
         end,
-        -- Whoever left it there comes to pay their respects.
-        ghost = function(scene, e, t)
-            local here = window(e, 0.6, 8.9, 1.4, 1.6)
-            if here <= 0 then return end
-            local salute = window(e, 3.1, 6.3, 0.35)
-            local x, y = 51, 592 - 10 * smooth((e - 0.6) / 2) - 14 * smooth((e - 7.2) / 1.8) + 1.6 * sin(t * 1.6)
-            local alpha = here * (0.8 + 0.08 * sin(t * 2.7))
-            Glow(scene, "pall", 3, x, y - 48, 100, 150, 0.42 * here, 0.35, 0.55, 0.9)
-            Put(scene, "ghost", "ghost", 4, x, y, alpha * (1 - salute))
-            Put(scene, "salute", "salute", 4, x, y, alpha * salute)
-            Glow(scene, "answer", 2, SLOT[1], SLOT[2] - 40, 60, 130, 0.75 * window(e, 3.6, 7.4, 0.7), 0.45, 0.65, 1)
-            for index = 1, 8 do
-                local age = (e * 0.35 + scatter(index, 105)) % 1
-                Glow(scene, "wisp" .. index, 5, x + 70 * (scatter(index, 106) - 0.5) + 5 * sin(e * 2 + index), y - 110 * age, 7, 7, here * sin(pi * age) * 0.8, 0.6, 0.8, 1)
+        -- The cathedral bell tolls.
+        bell = function(scene, e)
+            local low = smooth((e - 0.4) / 1.4) * (1 - smooth((e - 8) / 1.2))
+            if low <= 0 then return end
+            local pace, top = 3.3, 392 - 64 * (1 - low)
+            local swing = window(e, 1.5, 8.3, 1.2, 1.2)
+            local angle = 21 * swing * sin((e - 1.5) * pace)
+            Glow(scene, "glow", 1, 111, top + 34, 130, 110, 0.35 * low, 1, 0.78, 0.4)
+            Put(scene, "bell", "bell", 3, 111, top, smooth(low * 5), angle)
+            for index = 1, 6 do
+                -- It strikes at each end of the swing, and the sword hums along.
+                local s = e - 1.5 - (index - 0.5) * pi / pace - 0.1
+                if s > 0 and s < 1.9 and swing > 0.3 then
+                    local x = 111 + (index % 2 == 0 and 16 or -16)
+                    Glow(scene, "toll" .. index, 2, x, top + 46, 70 + 190 * s, 50 + 130 * s, 0.75 * smooth(s * 14) * exp(-2.6 * s) * swing, 1, 0.85, 0.5)
+                    scene.shiver = (scene.shiver or 0) + 2.4 * exp(-3 * s) * sin(s * 34)
+                    for bit = 1, 7 do
+                        local luck = scatter(bit, 120 + index)
+                        Glow(scene, "fleck" .. index .. "." .. bit, 4, x + 64 * (luck - 0.5) * (0.4 + s), top + 58 + (34 + 30 * scatter(bit, 130 + index)) * s, 6, 6,
+                            smooth(s * 6) * (1 - smooth(s / 1.7)) * low, 1, 0.88, 0.55)
+                    end
+                end
             end
         end,
-        -- A gryphon on its rounds.
-        gryphon = function(scene, e)
-            local f = (e - 0.7) / 3.3
-            if f > 0 and f < 1 then
-                local x = -65 + 340 * f
-                bird(scene, "near", "gryphon", "down", x, 476 - 26 * f + 16 * sin(f * 5), -7 + 6 * sin(f * 5 + 1), 1.15, e * 1.7, 1)
-                scene.shiver = 3.5 * exp(-((x - 130) / 45) ^ 2) * sin(e * 19)
-            end
-            f = (e - 4.9) / 3.6
-            if f > 0 and f < 1 then
-                bird(scene, "far", "gryphon", "down", 240 - 275 * f, 430 - 22 * sin(pi * f), 3, -0.6, e * 2, 0.85)
-            end
-            -- One feather left behind would be a clue; dust off the stones will do.
-            for index = 1, 7 do
-                local s = e - 1.6 - 0.12 * index
-                if s > 0 and s < 1.6 then
-                    puff(scene, "swirl" .. index, 5, 30 + 22 * index + 34 * s, 592 - 13 * s, 0.35 * smooth(s * 5) * (1 - s / 1.6), 90 * s, 0.35 + 0.4 * s, STONE)
+        -- Fireworks over the harbour.
+        fireworks = function(scene, e)
+            for index, shot in ipairs({ { 0.5, 78, 446, 1, 0.78, 0.35 }, { 1.7, 142, 462, 0.4, 0.62, 1 }, { 2.9, 100, 432, 1, 0.35, 0.3 },
+                { 4.1, 60, 470, 0.95, 0.95, 1 }, { 4.5, 152, 436, 1, 0.78, 0.35 }, { 5.8, 108, 450, 0.4, 0.62, 1 }, { 6.05, 66, 436, 1, 0.78, 0.35 }, { 6.3, 150, 452, 1, 0.35, 0.3 } }) do
+                local s = (e - shot[1]) / 0.8
+                local r, g, b = shot[4], shot[5], shot[6]
+                if s > 0 and s < 1 then
+                    for tail = 0, 5 do
+                        local f = s - 0.05 * tail
+                        if f > 0 then
+                            local up = 1 - (1 - f) ^ 2
+                            Glow(scene, "rise" .. index .. "." .. tail, 4, 111 + (shot[2] - 111) * up + 1.5 * sin(f * 30), 572 + (shot[3] - 572) * up, 9 - tail, 9 - tail, 1 - tail / 6, 1, 0.8, 0.45)
+                        end
+                    end
+                end
+                s = e - shot[1] - 0.8
+                if s > 0 and s < 2.1 then
+                    Glow(scene, "flash" .. index, 2, shot[2], shot[3], 130, 120, 0.9 * exp(-4 * s), r, g, b)
+                    -- The stones light up with each.
+                    Glow(scene, "below" .. index, 1, 107, 584, 190, 40, 0.5 * exp(-3 * s), r, g, b)
+                    local out = 1 - exp(-2.8 * s)
+                    for bit = 1, 22 do
+                        local a, far = bit * 2 * pi / 22 + index, bit % 2 == 0 and 46 or 30
+                        for tail = 0, 1 do
+                            local back = out * (1 - 0.14 * tail)
+                            Glow(scene, "star" .. index .. "." .. bit .. tail, 5, shot[2] + far * back * cos(a), shot[3] + far * back * sin(a) + 13 * s * s - 4 * tail * s, 8 - 3 * tail, 8 - 3 * tail,
+                                (1 - smooth((s - 0.5) / 1.5)) * (s > 0.8 and 0.55 + 0.45 * sin(s * 26 + bit * 2) or 1) * (1 - 0.45 * tail), r, g, b)
+                        end
+                    end
                 end
             end
         end,
@@ -425,10 +421,6 @@ local SMALL = { 70.9, 582.7 }         -- the third gear, which can come loose
 local STEAM = { 0.86, 0.84, 0.8 }
 local PAPERS = { { 0.95, 0.75, 0.25 }, { 0.8, 0.28, 0.2 }, { 0.3, 0.65, 0.75 }, { 0.92, 0.88, 0.78 }, { 0.5, 0.7, 0.35 } }
 
-local function hen(scene, id, x, y, size, beat, alpha, angle)
-    swap(scene, id, "hen1", "hen2", 5, x, y - 3 * abs(sin(beat * 2 * pi)), alpha or 1, angle or 0, size, 0.5 - 0.5 * cos(beat * 2 * pi))
-end
-
 Scene.Themes.cog = {
     draw = function(scene, t, fill, e, left)
         local since = passed(scene, t)
@@ -478,28 +470,52 @@ Scene.Themes.cog = {
                 end
             end
         end,
-        -- Somebody wound this one up as well.
-        chicken = function(scene, e)
-            local stop, go = 3.4, 6.7
-            local x, beat, angle = 0, 0, 0
+        -- Somebody left the fuse lit.
+        bomb = function(scene, e, t)
+            local stop, blow = 2.7, 5.6
             if e < 0.5 then return end
-            if e < stop then
-                -- It runs down as it goes.
-                local f = (e - 0.5) / (stop - 0.5)
-                local g = 1 - (1 - f) ^ 2
-                x, beat = -30 + 146 * g, 8 * g
-            elseif e < go then
-                x, beat = 116, 8
-                angle = 13 * smooth((e - stop) / 0.4) * smooth((go - e) / 0.2) + 1.2 * sin(e * 45) * smooth((e - go + 1.5) / 1.4)
-            else
-                local f = e - go
-                x, beat = 116 + 150 * f * smooth(f * 4), 8 + 5 * f
+            local s = e - blow
+            if s < 0 then
+                local f = min(1, (e - 0.5) / (stop - 0.5))
+                local x = 104 + 125 * (1 - f) ^ 2
+                -- It rolls in, rocks upright, and starts to swell.
+                local rock = e > stop and 16 * exp(-2.6 * (e - stop)) * sin((e - stop) * 8) or 0
+                local near = smooth((e - stop) / (blow - stop))
+                local size = 1 + 0.2 * near ^ 3 + 0.04 * near * sin(t * 30 * near)
+                local angle = (104 - x) / 20 * -180 / pi + rock
+                local a, y = angle * pi / 180, 576 + near * sin(t * 53)
+                Put(scene, "bomb", "bomb", 5, x, y, 1, angle, size)
+                Glow(scene, "hotter", 6, x, y, 64 * size, 60 * size, 0.75 * near ^ 2 * (0.7 + 0.3 * sin(t * (8 + 22 * near))), 1, 0.25, 0.08)
+                -- The fuse burns down.
+                local up = (34 - 4 * near) * size
+                local fx, fy = x + up * sin(a), y - up * cos(a)
+                Glow(scene, "fuse", 7, fx, fy, 26 + 6 * sin(t * 37), 26 + 6 * sin(t * 41), 1, 1, 0.75, 0.35)
+                for index = 1, 10 do
+                    local at = (t * 2.3 + index / 10) % 1
+                    local way = index * 2.4 + floor(t * 2.3 + index / 10)
+                    Glow(scene, "fizz" .. index, 7, fx + 19 * at * cos(way), fy + 15 * at * sin(way) + 12 * at * at, 5, 5, 1 - at, 1, 0.8, 0.4)
+                end
+                return
             end
-            hen(scene, "hen", x, 595, 1.1, beat, 1, angle)
-            for index = 1, 6 do
-                local s = e - go - 0.05 * index
-                if s > 0 and s < 1.2 then
-                    puff(scene, "poof" .. index, 6, 100 - 9 * index * s, 590 - 26 * s * scatter(index, 113), 0.6 * (1 - s / 1.2), 70 * index, 0.35 + 0.7 * s, STEAM)
+            scene.rate = 1 + 3 * exp(-1.4 * s)
+            Glow(scene, "blast", 7, 104, 566, 150 + 200 * s, 120 + 160 * s, exp(-3.4 * s), 1, 0.7, 0.3)
+            for index = 1, 20 do
+                -- Mostly smoke.
+                local luck, other, a = scatter(index, 121), scatter(index, 122), pi * index / 21
+                local out = 1 - exp(-2.3 * s)
+                local shade = 0.35 + 0.35 * other
+                if s < 3.6 then
+                    puff(scene, "smoke" .. index, 6, 104 + (30 + 58 * luck) * out * cos(a), 574 - (24 + 66 * other) * out * sin(a) - 7 * s, 0.75 * smooth(s * 12) * (1 - smooth((s - 0.6) / 2.8)),
+                        360 * luck + 30 * s, 0.7 + 0.45 * s, { shade + 0.25 * exp(-4 * s), shade, shade })
+                end
+            end
+            for index = 1, 7 do
+                -- And spare parts.
+                local luck, a = scatter(index, 123), pi * (index - 0.5) / 7
+                local x = 104 + (34 + 46 * luck) * s * cos(a)
+                local y = 570 - (150 + 60 * luck) * s * sin(a) + 150 * s * s
+                if y < 612 then
+                    Put(scene, "part" .. index, "wheel", 7, x, y, 1 - smooth((s - 1.1) / 0.6), 420 * s * (luck - 0.5) * 2 + 50 * index, 0.25 + 0.22 * luck)
                 end
             end
         end,
@@ -567,7 +583,8 @@ Scene.Themes.cog = {
                 local at = 1 - (e * 0.75 + scatter(index, 117)) % 1
                 puff(scene, "suck" .. index, 6, VALVE[1] - (90 * scatter(index, 118) + 6) * at * at, VALVE[2] - 105 * at, wind * 0.5 * smooth((1 - at) * 5) * smooth(at * 6), -200 * at, 0.2 + 1.1 * at, STEAM)
             end
-            if e > 1.6 then hen(scene, "hen", 235 - 47 * (e - 1.6), 595, 1.1, -1.9 * e) end
+            -- Even the spare wheel goes the wrong way.
+            if e > 1.6 then Put(scene, "spare", "wheel", 5, 225 - 47 * (e - 1.6), 587, 1, -47 * (e - 1.6) / 12 * 180 / pi) end
         end,
     },
 }
@@ -584,6 +601,12 @@ local CLOUD, DARK = { 0.8, 0.88, 0.95 }, { 0.3, 0.35, 0.44 }
 local function streak(scene, id, f, y, alpha, size, tilt)
     if f <= 0 or f >= 1 then return end
     Tint(Put(scene, id, "gust", 3, -40 + 290 * f, y + 7 * sin(f * 5 + y), alpha * sin(pi * f), tilt or 0, size, 1), 0.8, 0.92, 1)
+end
+
+-- Two pictures of the same thing, a quick change apart.
+local function swap(scene, id, one, two, level, x, y, alpha, angle, size, mix)
+    Put(scene, id .. 1, one, level, x, y, alpha * (1 - smooth((mix - 0.5) / 0.3)), angle, size, abs(size))
+    Put(scene, id .. 2, two, level, x, y, alpha * smooth((mix - 0.2) / 0.3), angle, size, abs(size))
 end
 
 Scene.Themes.zephyr = {

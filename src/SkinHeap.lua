@@ -34,6 +34,8 @@ Life.Heap = { FIRST = FIRST, LATER = LATER, THIN = THIN, CLEAR = CLEAR }
 
 -- What a leaf does once the heap is full: `e` is seconds since, and the rest is
 -- how it was lying.  Returns the same, with its strength and how wide it looks.
+local OPENS = 3.7          -- when the chest does, in seconds
+
 local CLEARING = {
     -- A gust picks them up from the left.
     wind = function(leaf, e, x, y, angle, shows)
@@ -61,19 +63,14 @@ local CLEARING = {
         return x + (across - x) * up, y, angle + (leaf.upright + 16 * sin(f * 2.1 + leaf.index) - angle) * up,
             smooth((y - TOP) / 30), shows + (1 - shows) * up, 1 - up * 0.72 * (0.5 - 0.5 * cos(f * 15 + leaf.index))
     end,
-    -- A fox has been under there the whole time.
-    fox = function(leaf, e, x, y, angle, shows, heap)
-        local near = exp(-((x - MIDDLE) / 26) ^ 2)
+    -- There's treasure under there.
+    chest = function(leaf, e, x, y, angle, shows, heap)
+        local near = exp(-((x - MIDDLE) / 30) ^ 2)
         local f = e - 7.2
-        if f < 0 then
-            if leaf == heap.hat then
-                -- One leaf rides up on its head.
-                return x + (MIDDLE + 3 - x) * smooth(heap.out / 12), min(y, heap.foxTop + 5), angle + (heap.tilt - angle) * smooth(heap.out / 12), 1, shows
-            end
-            return x, y + 9 * near * smooth(heap.out / 40) + sin(e * 17 + leaf.index) * near * smooth(e * 2) * smooth(2.4 - e), angle, 1, shows
-        end
-        -- That one goes from where it was riding.
-        if leaf == heap.hat then x, y, angle = MIDDLE + 3, heap.hatY, heap.tilt end
+        -- They shake as it comes up, and lift when the lid does.
+        y = y + 20 * near * smooth(heap.out / 40) * (1 - smooth(f / 0.3)) + sin(e * 17 + leaf.index) * near * smooth(e * 2) * smooth(3 - e)
+            - 16 * near * leaf.luck * sin(pi * max(0, min(1, (e - OPENS) / 0.6)))
+        if f < 0 then return x, y, angle, 1, shows end
         local push = (x - MIDDLE) * 0.8 + 30 * (leaf.luck - 0.5)
         x, y = x + push * f, y - (60 + 50 * leaf.luck) * f + 95 * f * f
         return x, y, angle + 320 * f * (leaf.luck - 0.5),
@@ -87,12 +84,9 @@ local CLEARING = {
 }
 Life.Heap.CLEARING = CLEARING
 
--- How much of the fox is out, in units.
-local function peek(e, tall)
-    if e < 7.2 then
-        return tall * (0.5 * smooth((e - 1.2) / 0.7) + 0.46 * smooth((e - 3.1) / 0.5))
-    end
-    return tall * 0.96 * (1 - smooth((e - 7.2) / 0.25))
+-- How much of the chest is out, in units.
+local function rise(e, tall)
+    return tall * smooth((e - 0.9) / 1.9) * (1 - smooth((e - 6.6) / 0.6))
 end
 
 local function floorAt(points, x)
@@ -124,21 +118,15 @@ end
 -- Settles what the clearing needs to know: when each leaf still in the air will
 -- land, and which one ends up on the fox, the last to land near the middle.
 local function ready(heap)
-    local hat, near
     local down = 0
     for _, leaf in ipairs(heap.leaves) do
         local loose = leaf.shook and leaf.shook + SHAKEN or leaf.starts + HANG
         leaf.lands = loose + leaf.time - heap.full
-        -- What's about to land counts too: the fox takes a moment to show its face.
+        -- What's about to land counts too: the chest takes a moment to come up.
         if leaf.lands < 4 then down = down + 1 end
-        if leaf.lands <= 0 then
-            local off = max(22, math.abs(leaf.x - MIDDLE))
-            if not near or off <= near then hat, near = leaf, off end
-        end
     end
-    heap.hat = hat
-    -- The fox comes up through what's there, so it starts lower in a small heap.
-    heap.foxY = heap.art.fox.y + 28 * (1 - smooth(down / heap.plan.count))
+    -- It comes up through what's there, so it starts lower in a small heap.
+    heap.chestY = heap.art.chest.y + 34 * (1 - smooth(down / heap.plan.count))
 end
 
 -- Lays out a round: where each leaf hangs, and where it comes to rest on the
@@ -234,13 +222,18 @@ local function stand(heap, texture, art, x, y, wide, tall, cut)
 end
 
 local function actors(heap, e)
-    local fox, art = heap.fox, heap.art.fox
-    local out = heap.clearing == "fox" and e > 0 and peek(e, art.tall) or 0
-    heap.out, heap.foxTop = out, heap.foxY - out
-    heap.tilt = 8 * sin(e * 1.3)
-    if e < 7.2 then heap.hatY = heap.foxTop + 5 end
-    local blink = (e > 2.2 and e < 2.36) or (e > 4.5 and e < 4.64) or (e > 4.85 and e < 4.99) or (e > 6.5 and e < 6.66)
-    stand(heap, fox, blink and art.shut or art.open, MIDDLE, heap.foxY, art.wide, out, out / art.tall)
+    local chest, art = heap.chest, heap.art.chest
+    local out = heap.clearing == "chest" and e > 0 and rise(e, art.tall) or 0
+    heap.out = out
+    local open = e > OPENS and e < 6.6
+    -- It rattles first, and jolts as the lid goes up.
+    local jolt = e > 2.9 and e < OPENS and sin(e * 60) * smooth((e - 2.9) / 0.6) or 0
+    stand(heap, chest, open and art.open or art.shut, MIDDLE + jolt, heap.chestY, art.wide, out, out / art.tall)
+    -- Gold light spills out.
+    local lit = open and smooth((e - OPENS) / 0.35) * smooth((6.6 - e) / 0.5) or 0
+    local wide = 150 + 60 * exp(-3 * max(0, e - OPENS)) + 6 * sin(e * 3.1)
+    stand(heap, heap.shine, art.shine, MIDDLE, heap.chestY - art.tall * 0.6 + wide * 0.42, wide, wide * 0.84 * (lit > 0 and 1 or 0))
+    heap.shine:SetAlpha(lit * (0.62 + 0.08 * sin(e * 5)))
     for index, cap in ipairs(heap.caps) do
         local spot, grown = heap.art.caps[index], 0
         if heap.clearing == "toadstools" then
@@ -340,7 +333,9 @@ end
 function Life.Heap.Build(art, sheet, frame, down, make)
     local heap = { art = art, scale = art.scale, w = sheet[1], h = sheet[2], frame = frame, y = down,
         leaves = {}, caps = {}, bag = {}, down = 0, seed = math.random(1000) }
-    heap.fox = make(frame, "ARTWORK", -8, "Parts.blp")
+    heap.chest, heap.shine = make(frame, "ARTWORK", -8, "Parts.blp"), make(frame, "ARTWORK", 1, "Parts.blp")
+    heap.shine:SetBlendMode("ADD")
+    heap.shine:SetVertexColor(1, 0.72, 0.28)
     for index in ipairs(art.caps) do heap.caps[index] = make(frame, "ARTWORK", -8, "Parts.blp") end
     local most = LATER.count
     for index = 1, most do

@@ -89,11 +89,11 @@ for round = 0, 5 do
                 assert(x > 5 and x < 209 and y > 370 and y < 600, name .. " keeps its leaves inside the menu")
             end
         end
-        peak = math.max(peak, heap.fox.alpha, heap.caps[1].alpha)
+        peak = math.max(peak, heap.chest.alpha, heap.caps[1].alpha)
     end
-    equal(peak, (name == "fox" or name == "toadstools") and 1 or 0, name .. " brings on only its own")
+    equal(peak, (name == "chest" or name == "toadstools") and 1 or 0, name .. " brings on only its own")
     for _, leaf in ipairs(heap.leaves) do assert(leaf.texture.alpha < 0.01, name .. " clears them all") end
-    assert(heap.fox.alpha == 0 and heap.caps[1].alpha == 0, "and leaves nothing behind")
+    assert(heap.chest.alpha == 0 and heap.caps[1].alpha == 0, "and leaves nothing behind")
 end
 equal(count, 5, "all five were seen")
 -- A third of a pile can be clicked, and goes early.
@@ -156,13 +156,13 @@ for go = 1, 24 do
         end
     end
     for _, leaf in ipairs(heap.leaves) do assert(leaf.texture.alpha < 0.01, name .. " clears a small pile") end
-    assert(heap.fox.alpha == 0 and heap.caps[1].alpha == 0, "and leaves nothing behind")
+    assert(heap.chest.alpha == 0 and heap.caps[1].alpha == 0, "and leaves nothing behind")
 end
 for name in pairs(H.CLEARING) do assert(seen[name], name .. " can be clicked for") end
 
 HC.Skin.Life.SetOn(false)
 equal(button:IsShown(), false, "off, there's nothing to click")
 equal(heap.leaves[1].texture:IsShown(), false, "off puts the pile away")
-equal(heap.fox:IsShown(), false, "and the fox")
+equal(heap.chest:IsShown(), false, "and the chest")
 
 print("test_skin_heap: ok")
