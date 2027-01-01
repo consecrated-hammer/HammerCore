@@ -397,14 +397,15 @@ Classic. Everything else follows from the colour roles.
 ### Painted themes
 
 An addon opts in with `skins = { default = "ivy" }` in its spec. Its settings
-window then gets a Theme dropdown in the footer: Plain, Ivy, Moonwell, Stable,
-Forge, Crypt, Tusk, Castle, Cog, Voodoo, Totem and Zephyr. WoW Forever adds
-Match race on top and starts there. `Skin.RACES` has a theme for every race on
-Forever. Retail has more races than there are themes, so it starts on the
+window then gets a Theme dropdown in the footer, in the groups `Skin.GROUPS`
+lists: General, Races and, last, Seasonal. Headings are only labels. WoW Forever
+adds Match race on top and starts there. `Skin.RACES` has a theme for every race
+on Forever. Retail has more races than there are themes, so it starts on the
 addon's `default`. A pick is for every character, is saved as
 `hammerCore.skin` and shows straight away. Random, also on the list, draws a
-different painted theme each time settings opens, never Plain and never the
-same one twice running. Addons that don't opt in look the
+different painted theme each time settings opens, never Plain, never a holiday
+theme and never the same one twice running. **Random general** and
+**Random race** draw from their own group, and General's includes Plain. Addons that don't opt in look the
 same as before and don't ship the art, which adds about 21 MB on disk.
 
 A holiday can bring its own theme. `Skin.SEASONS` lists them with their first

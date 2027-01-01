@@ -1211,18 +1211,18 @@ function Settings:CreateThemeSelect(footer, x, y)
     label:SetText("Theme")
     local button = UI.SelectButton(footer, 146, 28)
     button:SetPoint("LEFT", label, "RIGHT", 10, 0)
-    button.hcMenuUp = true
+    button.hcMenuUp, button.hcMenuWidth = true, 180
     local function refresh() button:SetText(Skin.Label(Skin.Using())) end
     UI.SelectMenu(button, function()
         local labels = {}
-        local keys = Skin.Choices()
+        local keys, headings, notes = Skin.Choices()
         for index, key in ipairs(keys) do labels[index] = Skin.Label(key) end
-        return keys, labels
+        return keys, labels, headings, notes
     end, Skin.Using, function(key)
         Skin.Choose(key)
         refresh()
     end)
-    UI.AttachHint(button, "Theme", "How " .. HC.name .. "'s windows look. Random changes it each time you open settings.")
+    UI.AttachHint(button, "Theme", "How " .. HC.name .. "'s windows look. The random ones change it each time you open settings.")
     refresh()
     self.themeSelect = button
     return button

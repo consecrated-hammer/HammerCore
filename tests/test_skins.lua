@@ -43,7 +43,7 @@ end
 -- Every theme builds the window, and says so in the dropdown.
 local OFFER = { default = "stable" }
 equal(#addon({}, OFFER).Skin.ORDER, 12, "twelve themes")
-equal(table.concat(addon({}, OFFER).Skin.ORDER, " ", 1, 4), "plain ivy moonwell stable", "in the order the dropdown lists them")
+equal(table.concat(addon({}, OFFER).Skin.ORDER, " ", 1, 4), "plain ivy stable castle", "in the order the dropdown lists them")
 for _, key in ipairs(addon({}, OFFER).Skin.ORDER) do
     local HC = addon({ hammerCore = { skin = key } }, OFFER)
     local settings = open(HC)
@@ -96,7 +96,8 @@ do
     local retail = open(addon({}, { default = "ivy" }))
     equal(retail.themeSelect.text, "Ivy", "Retail starts on the default")
     local choices = addon({}, OFFER).Skin.Choices()
-    equal(#choices, 13, "every theme and Random")
+    equal(table.concat(choices, " "), "random random-general plain ivy stable random-race castle forge cog moonwell "
+        .. "tusk crypt voodoo totem zephyr winterveil", "every theme, in its group")
     equal(choices[1], "random", "and doesn't offer to match")
     WOW_PROJECT_ID = 99
     local function race(name) UnitRace = function() return name, name end end
@@ -114,7 +115,7 @@ do
     race("Scourge")
     local settings = open(HC)
     equal(settings.themeSelect.text, "Match race", "the dropdown says so")
-    equal(table.concat(HC.Skin.Choices(), " ", 1, 3), "race random plain", "it's listed first")
+    equal(table.concat(HC.Skin.Choices(), " ", 1, 3), "race random random-general", "it's listed first")
     HC.Skin.Choose("castle")
     equal(HC.Skin.Key(), "castle", "a pick wins")
     equal(settings.themeSelect.text, "Castle", "and is named")
@@ -179,6 +180,47 @@ do
     local first = later.Skin.Chosen()
     open(later)
     equal(later.Skin.Key(), first, "the first window matches anything already on screen")
+end
+
+-- A group's random choice stays in the group.
+for choice, wanted in pairs({ ["random-general"] = "ivy plain stable",
+    ["random-race"] = "castle cog crypt forge moonwell totem tusk voodoo zephyr" }) do
+    local saved = {}
+    local HC = addon(saved, OFFER)
+    local settings = open(HC)
+    equal(HC.Skin.Choose(choice), true, choice .. " can be picked")
+    equal(saved.hammerCore.skin, choice, "and is saved")
+    equal(settings.themeSelect.text, HC.Skin.Label(choice), "and named")
+    local seen, last = { [HC.Skin.Key()] = true }, HC.Skin.Key()
+    for _ = 1, 150 do
+        settings:Hide()
+        settings:Show("General")
+        equal(HC.Skin.Key() ~= last, true, choice .. " never repeats the last one")
+        last = HC.Skin.Key()
+        seen[last] = true
+    end
+    local keys = {}
+    for key in pairs(seen) do keys[#keys + 1] = key end
+    table.sort(keys)
+    equal(table.concat(keys, " "), wanted, choice .. " draws from its group")
+    equal(addon(saved, OFFER).Skin.Label(addon(saved, OFFER).Skin.Using()), HC.Skin.Label(choice), "after a reload too")
+end
+
+-- The dropdown has a heading above each group, and names each theme's race.
+do
+    local HC = addon({}, OFFER)
+    local keys, headings, notes = HC.Skin.Choices()
+    local function at(key) for index, each in ipairs(keys) do if each == key then return index end end end
+    equal(headings[at("random-general")], "General", "General starts with its own draw")
+    equal(headings[at("random-race")], "Races", "so does Races")
+    equal(headings[at("winterveil")], "Seasonal", "Seasonal is there all year")
+    equal(notes[at("crypt")], "Undead", "Crypt is the undead one")
+    for race, key in pairs(HC.Skin.RACES) do equal(notes[at(key)] ~= nil, true, race .. " is named") end
+    equal(notes[at("ivy")], nil, "Ivy has no race")
+    local settings = open(HC)
+    settings.themeSelect.scripts.OnClick(settings.themeSelect)
+    equal(HC.Skin.Choose("winterveil"), true, "a holiday theme can be picked any day")
+    equal(HC.Skin.Key(), "winterveil", "and shows")
 end
 
 -- An addon's own windows change with the settings window.

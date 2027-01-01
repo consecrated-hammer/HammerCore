@@ -368,9 +368,12 @@ end
 -- One popup list shared by every dropdown.  The full-screen click catcher
 -- closes it when the player clicks anywhere else, without polling the mouse.
 -- choices() returns values, labels; it is re-read on every open so session
--- state (chat windows, known spells) stays current.
+-- state (chat windows, known spells) stays current.  It can also return
+-- headings, by the entry each one sits above, and notes, shown quietly at the
+-- right of an entry.  Headings are only labels: they can't be picked.
+-- button.hcMenuWidth makes the list wider than the button.
 local function popupMenu(button, choices, get, pick)
-    local menu, dismiss, items = nil, nil, {}
+    local menu, dismiss, items, titles = nil, nil, {}, {}
     local function paint(item, active, hovered)
         item:SetBackdropColor(T.Unpack((active or hovered) and "menuActive" or T.Quiet("rail")))
         item.activeBar:SetShown(active)
@@ -393,15 +396,27 @@ local function popupMenu(button, choices, get, pick)
         menu:Hide()
     end
     local function fill()
-        local values, labels = choices()
-        local width = button:GetWidth() or 160
+        local values, labels, headings, notes = choices()
+        local width = math.max(button:GetWidth() or 160, button.hcMenuWidth or 0)
         local inset = UI.MenuInset()
-        menu:SetSize(width, math.max(1, #values) * 26 + inset * 2)
+        local y, titled = inset, 0
         for index, value in ipairs(values) do
+            if headings and headings[index] then
+                titled = titled + 1
+                local title = titles[titled]
+                if not title then
+                    title = UI.FontString(menu, "GameFontHighlightSmall", "accent")
+                    titles[titled] = title
+                end
+                title:ClearAllPoints()
+                title:SetPoint("TOPLEFT", inset + 6, -y - 10)
+                title:SetText(headings[index])
+                title:Show()
+                y = y + 28
+            end
             local item = items[index]
             if not item then
                 item = CreateFrame("Button", nil, menu, "BackdropTemplate")
-                item:SetPoint("TOPLEFT", inset, -inset - (index - 1) * 26)
                 T.Surface(item, T.Quiet("rail"))
                 item.activeBar = T.Fill(item:CreateTexture(nil, "ARTWORK"), "selected")
                 item.activeBar:SetPoint("TOPLEFT")
@@ -409,9 +424,10 @@ local function popupMenu(button, choices, get, pick)
                 item.activeBar:SetWidth(3)
                 item.label = UI.FontString(item, "GameFontHighlightSmall")
                 item.label:SetPoint("LEFT", 10, 0)
-                item.label:SetPoint("RIGHT", -8, 0)
                 item.label:SetJustifyH("LEFT")
                 if item.label.SetWordWrap then item.label:SetWordWrap(false) end
+                item.note = UI.FontString(item, "GameFontHighlightSmall", "muted")
+                item.note:SetPoint("RIGHT", -8, 0)
                 item:HookScript("OnEnter", function(self) paint(self, get() == self.value, true) end)
                 item:HookScript("OnLeave", function(self) paint(self, get() == self.value, false) end)
                 item:SetScript("OnClick", function(self)
@@ -420,13 +436,23 @@ local function popupMenu(button, choices, get, pick)
                 end)
                 items[index] = item
             end
+            local note = notes and notes[index]
+            item:ClearAllPoints()
+            item:SetPoint("TOPLEFT", inset, -y)
             item:SetSize(width - inset * 2, 24)
+            y = y + 26
             item.value = value
             item.label:SetText(labels[index] or "—")
+            item.label:ClearAllPoints()
+            item.label:SetPoint("LEFT", headings and 16 or 10, 0)
+            if note then item.label:SetPoint("RIGHT", item.note, "LEFT", -6, 0) else item.label:SetPoint("RIGHT", -8, 0) end
+            item.note:SetText(note or "")
             paint(item, get() == value, false)
             item:Show()
         end
         for index = #values + 1, #items do items[index]:Hide() end
+        for index = titled + 1, #titles do titles[index]:Hide() end
+        menu:SetSize(width, math.max(y, inset + 26) + inset)
     end
     button:SetScript("OnClick", function(self)
         ensure()
