@@ -152,7 +152,8 @@ local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", 
 
 -- The quiet words beside a theme's name.
 function Skin.Note(key)
-    if key == Skin.MATCH then return UnitRace and (UnitRace("player")) or nil end
+    -- The game's own name can be too long for a card: "High Order Skyborne".
+    if key == Skin.MATCH then return RACE_NAMES[Skin.ForRace()] or UnitRace and (UnitRace("player")) or nil end
     if key == Skin.RANDOM then return "Any theme" end
     for _, season in ipairs(Skin.SEASONS) do
         if season.key == key then

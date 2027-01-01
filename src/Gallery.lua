@@ -73,9 +73,20 @@ local function createCard(panel, key, width)
     name:SetText(Skin.Label(key))
     local note = T.Font(UI.FontString(card, "GameFontHighlightSmall", "muted"), 11)
     note:SetPoint("BOTTOMRIGHT", -RIM - 6, 8)
+    note:SetPoint("LEFT", name, "RIGHT", 8, 0) -- a long one is cut short, clear of the name
+    note:SetJustifyH("RIGHT")
+    if note.SetWordWrap then note:SetWordWrap(false) end
     note:SetText(Skin.Note(key) or "")
 
-    -- A gold frame marks the one in use.
+    -- A gold frame and a tick mark the one in use.
+    local badge = T.Icon(card:CreateTexture(nil, "OVERLAY", nil, 1), "Circle.tga", "accent")
+    badge:SetSize(24, 24)
+    badge:SetPoint("TOPLEFT", RIM + 5, -RIM - 5)
+    local tick = T.Icon(card:CreateTexture(nil, "OVERLAY", nil, 2), "Tick.tga")
+    tick:SetVertexColor(0.13, 0.09, 0.05)
+    tick:SetSize(15, 15)
+    tick:SetPoint("CENTER", badge)
+    card.tick = tick
     local frame = {}
     for index, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
         { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
@@ -87,6 +98,8 @@ local function createCard(panel, key, width)
     end
     local function refresh()
         card.selected = Skin.Using() == key
+        badge:SetShown(card.selected)
+        tick:SetShown(card.selected)
         for _, line in ipairs(frame) do line:SetShown(card.selected or card.over or false) end
         for _, line in ipairs(frame) do line:SetAlpha(card.selected and 1 or 0.45) end
         T.Text(name, card.selected and "accent" or "text")

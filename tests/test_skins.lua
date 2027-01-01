@@ -38,6 +38,7 @@ local function marked(settings)
     settings.pages.Themes.hcRefreshAll()
     local found
     for _, card in ipairs(cards(settings)) do
+        equal(card.tick:IsShown(), card.selected, card.key .. " has a tick only when it's in use")
         if card.selected then
             equal(found, nil, "only one is marked")
             found = card.key
@@ -239,6 +240,10 @@ do
     equal(HC.Skin.Note("winterveil"), "15 Dec - 2 Jan", "with its dates")
     equal(HC.Skin.Note("crypt"), "Undead", "Crypt is the undead one")
     equal(HC.Skin.Note("ivy"), nil, "Ivy has no race")
+    local real = UnitRace
+    UnitRace = function() return "High Order Skyborne", "Skyborne" end
+    equal(HC.Skin.Note("race"), "Skyborne", "Match race uses the short name")
+    UnitRace = real
     for race, key in pairs(HC.Skin.RACES) do
         if key ~= "ivy" then equal(HC.Skin.Note(key) ~= nil, true, race .. " is named") end
     end
