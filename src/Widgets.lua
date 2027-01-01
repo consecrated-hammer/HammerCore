@@ -498,7 +498,9 @@ function UI.RegisterRow(parent, row, label)
     end
     if row.hcScopeIcon then row.hcScopeIcon:SetShown(scope == "profile") end
     if type(row.Title) == "table" or type(row.Title) == "userdata" then
-        row.Title:SetPoint("LEFT", scope == "profile" and UI.PROFILE_INSET or UI.CELL_INSET, 0)
+        -- hcTitleInset is for a row with its own icon before the title. Rows
+        -- register again when their label changes, so it has to be remembered.
+        row.Title:SetPoint("LEFT", row.hcTitleInset or (scope == "profile" and UI.PROFILE_INSET or UI.CELL_INSET), 0)
     end
     label = resolve(label)
     if type(label) ~= "string" or label == "" then return end

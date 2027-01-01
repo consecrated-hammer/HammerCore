@@ -317,21 +317,21 @@ about.build = function(panel, y)
 
             local heading = UI.FontString(holder, "GameFontHighlight", "accent")
             heading:SetPoint("TOPLEFT", 14, -23)
-            heading:SetWidth(136)
+            heading:SetWidth(170)
             heading:SetJustifyH("LEFT")
             if heading.SetWordWrap then heading:SetWordWrap(false) end
             heading:SetText(headingText)
 
             local detail = UI.FontString(holder, "GameFontHighlightSmall", "muted")
             detail:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -5)
-            detail:SetWidth(136)
+            detail:SetWidth(170)
             detail:SetJustifyH("LEFT")
             if detail.SetWordWrap then detail:SetWordWrap(false) end
             detail:SetText(subtext)
 
             local icon = CreateFrame("Button", nil, holder)
             icon:SetSize(42, 42)
-            icon:SetPoint("LEFT", 162, 0)
+            icon:SetPoint("LEFT", 196, 0)
             icon:SetNormalTexture(iconTexture)
             icon:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
             icon:SetPushedTexture(iconTexture)

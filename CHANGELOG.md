@@ -8,6 +8,9 @@ and HammerCore uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 - One menu for when something shows, `UI.ShowWhen`: Always, Never, or a Show and a Hide tick for combat, group, place, mounts and target. Hide always wins. Addons share the rules in `HC.ShowWhen` instead of each keeping their own.
+- The profile selector leaves room for itself on two-column pages, so the next heading no longer sits under it.
+- The note on the About page has room for a longer heading.
+- A row with an icon before its title can set `hcTitleInset`, and the title stays clear of the icon.
 - Search boxes have a small x to clear them.
 - Section headings are a little larger, with a line fading out beside them. Buttons inside a settings row are quieter, so they no longer look like headings. `UI.ActionRow` makes a row with a label and a button.
 - Addons can choose which settings page the minimap button opens with `minimap.page`. Without it, settings still open on the last page you used.

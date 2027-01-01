@@ -105,7 +105,9 @@ function Profiles:Selector(parent, y, hint)
     save:SetText("Save as new...")
     UI.AttachHint(save, "Save as new profile", "Copy these settings into a new profile and switch to it.")
     save:SetScript("OnClick", function() Profiles:PromptNew(true) end)
-    return row, nextY
+    -- The buttons fill a whole row. Without this, a two-column page gets its
+    -- own y back and draws whatever comes next over them.
+    return row, UI.Flush(parent, nextY)
 end
 
 -- ── Page helpers ───────────────────────────────────────────────────────────

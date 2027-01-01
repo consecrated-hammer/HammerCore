@@ -288,6 +288,8 @@ do
 
     HC.Settings:Show("About")
     equal(wow.FindText("Puzzle time!") ~= nil, true, "About has the puzzle row")
+    -- Real addon headings run to "PRACTITIONER'S NOTE", about 155 px in game.
+    equal((wow.FindText("Puzzle time!").width or 0) >= 165, true, "a long note heading fits its column")
     equal(#HC.Quiz.Prompts, 20, "About has twenty quiz invitations")
     for _, prompt in ipairs(HC.Quiz.Prompts) do
         equal(prompt:sub(-1), "?", "each quiz invitation is a question")

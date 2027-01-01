@@ -301,7 +301,16 @@ do
     P:NewPage({ extra = function(frame, y) return y - 30 end })
     HC.Settings:NewPage({ name = "Layout" }, function(panel, y)
         local _, nextY = P:Selector(panel, y)
-        return nextY
+        equal(nextY <= y - HC.UI.CELL_H, true, "the selector leaves room for itself")
+        local wide = HC.UI.Columns(panel, 2, nextY)
+        local _, below = P:Selector(panel, wide)
+        equal(below <= wide - HC.UI.CELL_H, true, "and on a two-column page")
+        local iconRow = HC.UI.Row(panel, below, nil, "")
+        iconRow.hcTitleInset = 48
+        HC.UI.RegisterRow(panel, iconRow, "Icon row")
+        local _, inset = iconRow.Title:GetPoint()
+        equal(inset, 48, "a title stays clear of its row's icon")
+        return HC.UI.Flush(panel, below - HC.UI.CELL_H)
     end)
     assert(HC.Settings:Show("Profiles"), "settings open")
     assert(HC.Settings.pages.Profiles, "profiles page built")
