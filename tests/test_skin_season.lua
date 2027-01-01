@@ -7,6 +7,13 @@ local function equal(actual, expected, label)
     end
 end
 
+local function marked(settings, HC)
+    settings.pages.Themes.hcRefreshAll()
+    for _, card in ipairs(settings.pages.Themes.bodies.All.cards) do
+        if card.selected then return HC.Skin.Label(card.key) end
+    end
+end
+
 local function addon(saved, skins)
     wow.Install({ TestAddon = { Version = "1.0.0" } })
     local ns = wow.LoadHammerCore("src", "TestAddon")
@@ -68,7 +75,7 @@ do
             on(2026, 12, 14)
             local HC = addon(saved, OFFER)
             local settings = open(HC)
-            local shown, first = settings.themeSelect.text, HC.Skin.Key()
+            local shown, first = marked(settings, HC), HC.Skin.Key()
             equal(first ~= "winterveil", true, label .. ": not before the holiday")
             equal(HC.Skin.Picked() ~= "winterveil", true, label .. ": or picked")
             on(2026, 12, 15)
@@ -76,14 +83,13 @@ do
             equal(HC.Skin.Key(), first, label .. ": an open window keeps its theme")
             settings = reopen(HC)
             equal(HC.Skin.Key(), "winterveil", label .. ": the holiday takes over")
-            equal(settings.themeSelect.text, "Winter Veil", label .. ": the dropdown says so")
-            equal(HC.Skin.Choices()[#HC.Skin.Choices()], "winterveil", label .. ": still last on the list")
+            equal(marked(settings, HC), "Winter Veil", label .. ": the Themes page says so")
             equal(saved.hammerCore.skin, before, label .. ": the pick is untouched")
             reopen(HC)
             equal(HC.Skin.Key(), "winterveil", label .. ": and it stays")
             on(2027, 1, 3)
             settings = reopen(HC)
-            equal(settings.themeSelect.text, shown, label .. ": then back to what it was")
+            equal(marked(settings, HC), shown, label .. ": then back to what it was")
             if had ~= "random" then equal(HC.Skin.Key(), first, label .. ": in the same theme") end
             equal(HC.Skin.Key() ~= "winterveil", true, label .. ": never the holiday's")
         end

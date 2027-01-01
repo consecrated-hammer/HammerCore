@@ -397,12 +397,15 @@ Classic. Everything else follows from the colour roles.
 ### Painted themes
 
 An addon opts in with `skins = { default = "ivy" }` in its spec. Its settings
-window then gets a Theme dropdown in the footer, in the groups `Skin.GROUPS`
-lists: General, Races and, last, Seasonal. Headings are only labels. WoW Forever
-adds Match race on top and starts there. `Skin.RACES` has a theme for every race
+window then gets a **Themes** page (`src/Gallery.lua`), last in the side menu. It
+has a card for every theme, in the groups `Skin.GROUPS` lists, then Seasonal,
+with a tab for each. Random cards fade through the themes they draw from, unless
+**Theme effects** is off. A card's picture is the theme's `Thumb.blp`, which
+`build_skins.py` cuts from its art, so a new theme gets a card by itself.
+WoW Forever adds Match race first and starts there. `Skin.RACES` has a theme for every race
 on Forever. Retail has more races than there are themes, so it starts on the
 addon's `default`. A pick is for every character, is saved as
-`hammerCore.skin` and shows straight away. Random, also on the list, draws a
+`hammerCore.skin` and shows straight away. Random draws a
 different painted theme each time settings opens, never Plain, never a holiday
 theme and never the same one twice running. **Random general** and
 **Random race** draw from their own group, and General's includes Plain. Addons that don't opt in look the

@@ -64,7 +64,9 @@ function Settings:Ordered()
             if HC.Pages.whatsNew and HC.WhatsNew and HC.WhatsNew.Enabled() then
                 ordered[#ordered + 1] = HC.Pages.whatsNew
             end
-            for _, spec in ipairs(HC.Pages.reference) do ordered[#ordered + 1] = spec end
+            for _, spec in ipairs(HC.Pages.reference) do
+                if not spec.available or spec.available() then ordered[#ordered + 1] = spec end
+            end
         end
     end
     return ordered
@@ -530,11 +532,9 @@ function Settings:Create()
     if themed then version:SetPoint("LEFT", UI.PAD + footX, footY) else version:SetPoint("BOTTOMLEFT", 20, 18) end
     version:SetText(tostring(HC.VERSION_TEXT))
     self.versionText = version
-    local themeSelect = self:CreateThemeSelect(footer, 112 + footX, footY)
-    self.themeSelect = themeSelect
-    local reload = UI.Button(footer, themeSelect and 110 or 150, 30)
-    if themeSelect then
-        reload:SetPoint("LEFT", themeSelect, "RIGHT", 14, 0)
+    local reload = UI.Button(footer, 150, 30)
+    if themed then
+        reload:SetPoint("LEFT", 112 + footX, footY)
     else
         reload:SetPoint("LEFT", UI.PAD, skin and 2 or 0)
     end
@@ -1200,32 +1200,6 @@ function Settings:CancelReload(reason)
     if self.reloadReason ~= reason then return end
     self.reloadReason = nil
     if self.reloadButton then self.reloadButton:Hide() end
-end
-
--- The Theme dropdown, for addons that offer painted themes (spec.skins).
-function Settings:CreateThemeSelect(footer, x, y)
-    local Skin = HC.Skin
-    if not (Skin and Skin.Offered()) then return end
-    local label = UI.FontString(footer, "GameFontHighlightSmall", "muted")
-    label:SetPoint("LEFT", x, y)
-    label:SetText("Theme")
-    local button = UI.SelectButton(footer, 146, 28)
-    button:SetPoint("LEFT", label, "RIGHT", 10, 0)
-    button.hcMenuUp, button.hcMenuWidth = true, 180
-    local function refresh() button:SetText(Skin.Label(Skin.Using())) end
-    UI.SelectMenu(button, function()
-        local labels = {}
-        local keys, headings, notes = Skin.Choices()
-        for index, key in ipairs(keys) do labels[index] = Skin.Label(key) end
-        return keys, labels, headings, notes
-    end, Skin.Using, function(key)
-        Skin.Choose(key)
-        refresh()
-    end)
-    UI.AttachHint(button, "Theme", "How " .. HC.name .. "'s windows look. The random ones change it each time you open settings.")
-    refresh()
-    self.themeSelect = button
-    return button
 end
 
 function Settings:IsShown()

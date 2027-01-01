@@ -18,7 +18,7 @@ HC.Skin.Swap = Swap
 local function windowSlots()
     return {
         { owner = HC.Settings, fields = { "window", "host", "rail", "header", "headerWidth", "toolRight", "toolTop",
-            "order", "dividers", "railButton", "errors", "themeSelect", "pageTitle", "pageDescription",
+            "order", "dividers", "railButton", "errors", "pageTitle", "pageDescription",
             "profileTag", "scaleValue", "headerAction", "scaleSlider", "tabButtons", "tabBar", "versionText",
             "linkButtons", "footer", "reloadButton", "closeButton", "searchBox", "searchResults",
             "searchDismiss" }, fresh = { "buttons", "pages" } },
@@ -181,7 +181,6 @@ local function catchUp(settings)
     settings:RefreshFooter()
     settings:RefreshSearch()
     settings.reloadButton:SetShown(settings.reloadReason ~= nil)
-    if settings.themeSelect then settings.themeSelect:SetText(HC.Skin.Label(HC.Skin.Using())) end
     for _, page in pairs(settings.pages) do restore(page) end
     -- Search reads pages that aren't showing, so they all need it.
     for _, page in pairs(settings.pages) do

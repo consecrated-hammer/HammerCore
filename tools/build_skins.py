@@ -541,6 +541,10 @@ def build(skin):
     blp(out / "Rail.blp", units, False)
     blp(out / "RailFrame.blp", strip, True)
 
+    # the Themes page's picture: the scene at the foot of the rail, a little brighter
+    foot = panel[1186:1505, 20:520]
+    blp(out / "Thumb.blp", np.clip(resize(foot, 256, 256) * 1.3, 0, 255), False)
+
     kx, ky = 512 / RAIL, 1024 / BODY
     tile = plain[int(20 * ky):int(420 * ky), int(24 * kx):int(190 * kx)]
     tile = resize(tile, 256, 512)

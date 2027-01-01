@@ -28,7 +28,22 @@ end
 local function open(HC)
     HC.Settings:Show("General")
     for page, message in pairs(HC.Settings.errors) do error(page .. ": " .. message, 0) end
+    HC.Settings.hcSkin = HC.Skin
     return HC.Settings
+end
+
+-- The card the Themes page marks as in use, and the cards on one of its tabs.
+local function cards(settings, tab) return settings.pages.Themes.bodies[tab or "All"].cards end
+local function marked(settings)
+    settings.pages.Themes.hcRefreshAll()
+    local found
+    for _, card in ipairs(cards(settings)) do
+        if card.selected then
+            equal(found, nil, "only one is marked")
+            found = card.key
+        end
+    end
+    return found and settings.hcSkin.Label(found)
 end
 
 -- An addon that doesn't opt in never sees a theme, whatever is saved.
@@ -37,19 +52,19 @@ do
     local settings = open(HC)
     equal(HC.Skin.Offered(), false, "themes are opt-in")
     equal(HC.Theme.Skin(), nil, "no theme without opting in")
-    equal(settings.themeSelect, nil, "and no dropdown")
+    equal(settings.pages.Themes, nil, "and no Themes page")
 end
 
--- Every theme builds the window, and says so in the dropdown.
+-- Every theme builds the window, and marks it on the Themes page.
 local OFFER = { default = "stable" }
 equal(#addon({}, OFFER).Skin.ORDER, 12, "twelve themes")
-equal(table.concat(addon({}, OFFER).Skin.ORDER, " ", 1, 4), "plain ivy stable castle", "in the order the dropdown lists them")
+equal(table.concat(addon({}, OFFER).Skin.ORDER, " ", 1, 4), "plain ivy stable castle", "in the order the Themes page lists them")
 for _, key in ipairs(addon({}, OFFER).Skin.ORDER) do
     local HC = addon({ hammerCore = { skin = key } }, OFFER)
     local settings = open(HC)
     equal(HC.Skin.Key(), key, key .. " is latched")
     equal(HC.Theme.Skin() ~= nil, key ~= "plain", key .. " is painted unless it's plain")
-    equal(settings.themeSelect.text, HC.Skin.Label(key), key .. " shows in the dropdown")
+    equal(marked(settings), HC.Skin.Label(key), key .. " is marked on the Themes page")
     equal(settings.reloadButton:IsShown(), false, key .. " needs no reload to begin with")
 end
 
@@ -94,11 +109,14 @@ do
     WOW_PROJECT_MAINLINE, WOW_PROJECT_ID = 1, 1
     UnitRace = function() return "Orc", "Orc" end
     local retail = open(addon({}, { default = "ivy" }))
-    equal(retail.themeSelect.text, "Ivy", "Retail starts on the default")
-    local choices = addon({}, OFFER).Skin.Choices()
-    equal(table.concat(choices, " "), "random random-general plain ivy stable random-race castle forge cog moonwell "
-        .. "tusk crypt voodoo totem zephyr winterveil", "every theme, in its group")
-    equal(choices[1], "random", "and doesn't offer to match")
+    equal(marked(retail), "Ivy", "Retail starts on the default")
+    local function keys(HC)
+        local all = {}
+        for _, card in ipairs(cards(open(HC))) do all[#all + 1] = card.key end
+        return table.concat(all, " ")
+    end
+    equal(keys(addon({}, OFFER)), "random random-general plain ivy stable random-race castle forge cog moonwell "
+        .. "tusk crypt voodoo totem zephyr winterveil", "every theme, in its group, and no Match race")
     WOW_PROJECT_ID = 99
     local function race(name) UnitRace = function() return name, name end end
     for name, key in pairs({ NightElf = "moonwell", Human = "castle", Orc = "tusk", Scourge = "crypt",
@@ -114,11 +132,11 @@ do
     local HC = addon(saved, { default = "ivy" })
     race("Scourge")
     local settings = open(HC)
-    equal(settings.themeSelect.text, "Match race", "the dropdown says so")
-    equal(table.concat(HC.Skin.Choices(), " ", 1, 3), "race random random-general", "it's listed first")
+    equal(marked(settings), "Match race", "the Themes page says so")
+    equal(keys(HC):match("^race random random%-general") ~= nil, true, "it's listed first")
     HC.Skin.Choose("castle")
     equal(HC.Skin.Key(), "castle", "a pick wins")
-    equal(settings.themeSelect.text, "Castle", "and is named")
+    equal(marked(settings), "Castle", "and is named")
     race("Orc")
     equal(HC.Skin.Chosen(), "castle", "on every character")
     HC.Skin.Choose("race")
@@ -134,7 +152,7 @@ do
     local settings = open(HC)
     equal(HC.Skin.Choose("random"), true, "Random can be picked")
     equal(saved.hammerCore.skin, "random", "and is saved")
-    equal(settings.themeSelect.text, "Random", "the dropdown says Random")
+    equal(marked(settings), "Random", "the Themes page says Random")
     equal(HC.Skin.Key() ~= "stable", true, "it changes straight away")
     local seen, last = {}, HC.Skin.Key()
     for _ = 1, 120 do
@@ -149,7 +167,7 @@ do
         equal(key ~= "plain", true, "or lands on Plain")
         equal(settings.window:IsShown(), true, key .. " is showing")
         equal(settings.selected, "General", "on the page asked for")
-        equal(settings.themeSelect.text, "Random", "still set to Random")
+        equal(marked(settings), "Random", "still set to Random")
         equal(next(settings.errors), nil, key .. " built every page")
         seen[key], last = true, key
     end
@@ -190,7 +208,7 @@ for choice, wanted in pairs({ ["random-general"] = "ivy plain stable",
     local settings = open(HC)
     equal(HC.Skin.Choose(choice), true, choice .. " can be picked")
     equal(saved.hammerCore.skin, choice, "and is saved")
-    equal(settings.themeSelect.text, HC.Skin.Label(choice), "and named")
+    equal(marked(settings), HC.Skin.Label(choice), "and named")
     local seen, last = { [HC.Skin.Key()] = true }, HC.Skin.Key()
     for _ = 1, 150 do
         settings:Hide()
@@ -206,21 +224,66 @@ for choice, wanted in pairs({ ["random-general"] = "ivy plain stable",
     equal(addon(saved, OFFER).Skin.Label(addon(saved, OFFER).Skin.Using()), HC.Skin.Label(choice), "after a reload too")
 end
 
--- The dropdown has a heading above each group, and names each theme's race.
+-- The Themes page sits last in the side menu, with a tab for each group.
 do
     local HC = addon({}, OFFER)
-    local keys, headings, notes = HC.Skin.Choices()
-    local function at(key) for index, each in ipairs(keys) do if each == key then return index end end end
-    equal(headings[at("random-general")], "General", "General starts with its own draw")
-    equal(headings[at("random-race")], "Races", "so does Races")
-    equal(headings[at("winterveil")], "Seasonal", "Seasonal is there all year")
-    equal(notes[at("crypt")], "Undead", "Crypt is the undead one")
-    for race, key in pairs(HC.Skin.RACES) do equal(notes[at(key)] ~= nil, true, race .. " is named") end
-    equal(notes[at("ivy")], nil, "Ivy has no race")
     local settings = open(HC)
-    settings.themeSelect.scripts.OnClick(settings.themeSelect)
+    local ordered = settings:Ordered()
+    equal(ordered[#ordered].name, "Themes", "last in the side menu")
+    equal(ordered[#ordered - 1].name, "More addons", "under More addons")
+    settings:Show("Themes")
+    equal(table.concat(settings.pages.Themes.tabs, " "), "All General Races Seasonal", "the tabs")
+    equal(#cards(settings, "General"), 4, "General has its random card, Plain, Ivy and Stable")
+    equal(#cards(settings, "Races"), 10, "Races has its random card and nine races")
+    equal(cards(settings, "Seasonal")[1].key, "winterveil", "Seasonal is there all year")
+    equal(HC.Skin.Note("winterveil"), "15 Dec - 2 Jan", "with its dates")
+    equal(HC.Skin.Note("crypt"), "Undead", "Crypt is the undead one")
+    equal(HC.Skin.Note("ivy"), nil, "Ivy has no race")
+    for race, key in pairs(HC.Skin.RACES) do
+        if key ~= "ivy" then equal(HC.Skin.Note(key) ~= nil, true, race .. " is named") end
+    end
+    for _, key in ipairs(HC.Skin.ORDER) do
+        if key ~= "plain" then
+            local file = assert(io.open("skins/" .. key .. "/Thumb.blp", "rb"), key .. " has a picture")
+            file:close()
+        end
+    end
+end
+
+-- Clicking a card changes the window and stays on the same tab.
+do
+    local HC = addon({}, OFFER)
+    local settings = open(HC)
+    settings:Show("Themes", "Races")
+    local function card(key)
+        for _, each in ipairs(cards(settings, "Races")) do if each.key == key then return each end end
+    end
+    for _, key in ipairs({ "cog", "castle", "cog" }) do
+        card(key).scripts.OnClick(card(key))
+        equal(HC.Skin.Key(), key, key .. " shows straight away")
+        equal(settings.selected, "Themes", "still on Themes")
+        equal(settings.pages.Themes.selectedTab, "Races", "and on its tab")
+        equal(card(key).selected, true, key .. " is marked")
+        equal(marked(settings), HC.Skin.Label(key), "on every tab")
+    end
     equal(HC.Skin.Choose("winterveil"), true, "a holiday theme can be picked any day")
     equal(HC.Skin.Key(), "winterveil", "and shows")
+end
+
+-- A random card shows each theme it draws from in turn.
+do
+    local HC = addon({}, OFFER)
+    local settings = open(HC)
+    for _, tab in ipairs({ "General", "Races" }) do
+        local card, seen, count = cards(settings, tab)[1], {}, 0
+        for second = 0, 60 do
+            card:Draw(second)
+            if not seen[card.showing] then seen[card.showing], count = true, count + 1 end
+        end
+        equal(count, #HC.Skin.Pool(card.key), tab .. " shows them all")
+        equal(seen.plain, nil, "but not Plain, which has no picture")
+        equal(seen.winterveil, nil, "or a holiday theme")
+    end
 end
 
 -- An addon's own windows change with the settings window.
@@ -287,14 +350,14 @@ do
     equal(settings.window:IsShown(), true, "the new one is up")
     equal(settings.selected, "General", "on the same page")
     equal(settings.pages.General:IsShown(), true, "which is showing")
-    equal(settings.themeSelect.text, "Forge", "the dropdown says so")
+    equal(marked(settings), "Forge", "the Themes page says so")
     equal(settings.reloadButton:IsShown(), false, "with no Reload UI")
     equal(_G[settings.window:GetName()], settings.window, "Escape closes the new one")
     local forge = settings.window
     HC.Skin.Choose("stable")
     equal(settings.window, stable, "going back reuses the first window")
     equal(stable:IsShown() and not forge:IsShown(), true, "one at a time")
-    equal(settings.themeSelect.text, "Stable", "its dropdown caught up")
+    equal(marked(settings), "Stable", "its Themes page caught up")
     equal(_G[stable:GetName()], stable, "Escape follows it back")
     local listed = 0
     for _, name in ipairs(UISpecialFrames) do if name == stable:GetName() then listed = listed + 1 end end

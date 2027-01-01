@@ -17,7 +17,7 @@ local Skin = {}
 HC.Skin = Skin
 
 Skin.PLAIN = "plain"
--- The Theme dropdown's groups.  `random` is the group's own draw, and the
+-- The Themes page's groups.  `random` is the group's own draw, and the
 -- holiday themes go last, in a group of their own.
 Skin.GROUPS = {
     { name = "General", random = "random-general", label = "Random general", "plain", "ivy", "stable" },
@@ -37,7 +37,7 @@ Skin.RACES = {
     Orc = "tusk", Troll = "voodoo", Tauren = "totem", Scourge = "crypt",
     Skyborne = "zephyr",
 }
--- Named beside the theme in the dropdown.
+-- Named beside the theme on its card.
 local RACE_NAMES = { castle = "Human", forge = "Dwarf", cog = "Gnome", moonwell = "Night Elf", tusk = "Orc",
     crypt = "Undead", voodoo = "Troll", totem = "Tauren", zephyr = "Skyborne" }
 -- A different theme each time settings opens: any painted one, or one of a
@@ -122,23 +122,45 @@ function Skin.Seasonal()
     if key and state and state.seasonal ~= false and state.seasonSkipped ~= id then return key end
 end
 
--- What the Theme dropdown lists.  Also the headings, by the entry each one
--- sits above, and the quiet notes beside entries.
-function Skin.Choices()
-    local choices, headings, notes = { Skin.RANDOM }, {}, {}
-    if Skin.MatchesRace() then table.insert(choices, 1, Skin.MATCH) end
-    local function add(key)
-        choices[#choices + 1] = key
-        notes[#choices] = RACE_NAMES[key]
-    end
+-- What the Themes page shows: a list of themes for each group.  The first list
+-- has no name, and holds the choices that aren't one theme.
+function Skin.Sections()
+    local sections = { { Skin.RANDOM } }
+    if Skin.MatchesRace() then table.insert(sections[1], 1, Skin.MATCH) end
     for _, group in ipairs(Skin.GROUPS) do
-        headings[#choices + 1] = group.name
-        add(group.random)
-        for _, key in ipairs(group) do add(key) end
+        local section = { name = group.name, group.random }
+        for _, key in ipairs(group) do section[#section + 1] = key end
+        sections[#sections + 1] = section
     end
-    headings[#choices + 1] = "Seasonal"
-    for _, season in ipairs(Skin.SEASONS) do add(season.key) end
-    return choices, headings, notes
+    local seasonal = { name = "Seasonal" }
+    for _, season in ipairs(Skin.SEASONS) do seasonal[#seasonal + 1] = season.key end
+    sections[#sections + 1] = seasonal
+    return sections
+end
+
+-- The painted themes a random choice draws from, or nil for anything else.
+function Skin.Pool(key)
+    if not DRAWS[key] then return end
+    local pool = {}
+    for _, each in ipairs(DRAWS[key]) do
+        if each ~= Skin.PLAIN and HC.SkinArt[each] then pool[#pool + 1] = each end
+    end
+    return pool
+end
+
+local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
+
+-- The quiet words beside a theme's name.
+function Skin.Note(key)
+    if key == Skin.MATCH then return UnitRace and (UnitRace("player")) or nil end
+    if key == Skin.RANDOM then return "Any theme" end
+    for _, season in ipairs(Skin.SEASONS) do
+        if season.key == key then
+            return season.from[2] .. " " .. MONTHS[season.from[1]] .. " - "
+                .. season.to[2] .. " " .. MONTHS[season.to[1]]
+        end
+    end
+    return RACE_NAMES[key]
 end
 
 local function default()
@@ -155,12 +177,12 @@ function Skin.Picked()
     return Skin.MatchesRace() and Skin.MATCH or default()
 end
 
--- What the dropdown shows.
+-- The choice in use, which the Themes page marks.
 function Skin.Using()
     return Skin.Seasonal() or Skin.Picked()
 end
 
-local function forRace()
+function Skin.ForRace()
     local race = UnitRace and select(2, UnitRace("player"))
     return race and Skin.RACES[race] or default()
 end
@@ -181,7 +203,7 @@ function Skin.Chosen()
     if not Skin.Offered() then return Skin.PLAIN end
     local key = Skin.Using()
     if DRAWS[key] then return Skin.rolled or roll(key) end
-    return key == Skin.MATCH and forRace() or key
+    return key == Skin.MATCH and Skin.ForRace() or key
 end
 
 -- The window latches its theme as it's built, because everything on it is
