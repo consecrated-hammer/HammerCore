@@ -169,6 +169,17 @@ HammerCore keeps its state in `db.hammerCore`, and on first run adopts the
 keys named in `spec.legacy`. `reset settings` clears `spec.savedVariable`
 and reloads, unless the addon supplies `spec.resetSettings`.
 
+### When to show
+
+`UI.ShowWhen(panel, label, hint, y, spec)` is the one menu for when a bar,
+button or window shows. It has Always, Never, match all or any, and a Show and
+a Hide tick for each condition. The addon saves one rules table, kept tidy with
+`HC.ShowWhen.Clean`. `ShowWhen.Driver(rules)` gives the state driver for a
+protected frame, and `ShowWhen.Matches(rules)` answers for any other frame.
+Call `ShowWhen.Watch(fn)` once and rebuild drivers from it: places, leading
+and flights can't be read by a driver. `spec.without` leaves out conditions
+that make no sense for the addon. See the top of `src/ShowWhen.lua`.
+
 ### Controls
 
 `HC.UI` provides `Check`, `Switch`, `Link`, `CellAction`, `Slider`, `Dropdown`, `MultiSelect`,

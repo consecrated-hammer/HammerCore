@@ -33,6 +33,7 @@
     <Script file="Minimap.lua"/>
     <Script file="Broker.lua"/>
     <Script file="Flights.lua"/>
+    <Script file="ShowWhen.lua"/>
     <Script file="QuizData.lua"/>
     <Script file="Quiz_badquests.lua"/>
     <Script file="Quiz_bossquotes.lua"/>

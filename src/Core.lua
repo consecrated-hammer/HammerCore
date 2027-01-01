@@ -8,7 +8,7 @@ local addonName, ns = ...
 local HC = {}
 ns.HammerCore = HC
 
-HC.VERSION = "0.5.6"
+HC.VERSION = "0.6.0"
 HC.addonName = addonName
 
 -- The one chat colour every addon uses for its name prefix.
